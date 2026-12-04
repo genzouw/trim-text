@@ -29,4 +29,4 @@ jobs:
     # shellcheck の版は ci-workflows 側の既定値 (0.11.0) に委ねる。v1.5.6 から、ランナー同梱版ではなく
     # SHA256 検証つきの固定版を使う (genzouw/ci-workflows#59)。
     # pre-commit のフック (.pre-commit-config.yaml の rev) および lint.yml の SHELLCHECK_VERSION と同じ版に揃える (#269)。
-    uses: genzouw/ci-workflows/.github/workflows/shellcheck.yml@67603cf51df4040862008580cde02c6a60896b49 # v1.5.90
+    uses: genzouw/ci-workflows/.github/workflows/shellcheck.yml@dd338ea3236b4b6f5976d4c7aa7bc055e2976934 # v1.5.91
