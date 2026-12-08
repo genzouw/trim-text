@@ -107,10 +107,10 @@ jobs:
       pull-requests: write
     env:
       # pre-commit の shellcheck フック (.pre-commit-config.yaml の rev) と同じ版に揃える。
-      SHELLCHECK_VERSION: 0.11.0
-      # shellcheck v0.11.0 linux.x86_64 の SHA256 (公式リリースの tar.xz を取得して算出)
-      # https://github.com/koalaman/shellcheck/releases/tag/v0.11.0
-      SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+      SHELLCHECK_VERSION: 0.12.0
+      # shellcheck v0.12.0 linux.x86_64 の SHA256 (公式リリースの tar.xz を取得して算出)
+      # https://github.com/koalaman/shellcheck/releases/tag/v0.12.0
+      SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
