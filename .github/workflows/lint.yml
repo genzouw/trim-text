@@ -604,9 +604,9 @@ jobs:
     permissions:
       contents: read
     env:
-      BIOME_VERSION: 2.6.9
-      # biome v2.6.9 linux-x64 の公式 SHA256
-      BIOME_SHA256: 5409e32eb17b47e0d1d9bbf213b749eba1f9c35d8b18fbd2ee55971157918a57
+      BIOME_VERSION: 2.6.10
+      # biome v2.6.10 linux-x64 の公式 SHA256
+      BIOME_SHA256: 9a81ccc455f1705939cd3220f8b5bc77cd726e2ab81cb7e9e60ecf1b1421bfc6
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
