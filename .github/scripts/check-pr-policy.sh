@@ -123,7 +123,7 @@ section_lines() {
 
 # 見出し配下に実体のある行 (空白のみでない行) が 1 行以上あるか。
 section_has_content() {
-  section_lines "$1" | grep -qE '[^[:space:]]'
+  grep -qE '[^[:space:]]' < <(section_lines "$1")
 }
 
 # ---------------------------------------------------------------------------
