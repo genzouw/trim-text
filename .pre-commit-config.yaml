@@ -26,7 +26,7 @@ repos:
         name: Lint Dockerfiles
         language: docker_image
         types: [dockerfile]
-        entry: ghcr.io/hadolint/hadolint:v2.15.1 hadolint
+        entry: ghcr.io/hadolint/hadolint:v2.16.1 hadolint
 
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
