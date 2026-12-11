@@ -45,6 +45,21 @@
 		"semanticCommitType": "ci",
 		"automerge": false
 	},
+	"customManagers": [
+		{
+			"description": [
+				".pre-commit-config.yaml の hadolint-docker はローカル定義のフックで、版はイメージのタグで指定している。pre-commit manager は rev しか読まないため、ここで抽出する。",
+				"datasource は、CI 側の版や他のフックと同じくリリース基準にそろえる。イメージのタグはリリースのタグと同じ。"
+			],
+			"customType": "regex",
+			"managerFilePatterns": ["/^\\.pre-commit-config\\.yaml$/"],
+			"matchStrings": [
+				"entry: ghcr\\.io/hadolint/hadolint:(?<currentValue>v\\d+\\.\\d+\\.\\d+) "
+			],
+			"depNameTemplate": "hadolint/hadolint",
+			"datasourceTemplate": "github-releases"
+		}
+	],
 	"packageRules": [
 		{
 			"description": [
@@ -102,12 +117,13 @@
 		{
 			"description": [
 				"pre-commit のフックは自動マージしない。上の自動マージの規則より後ろに置いて上書きする。",
+				"custom.regex は customManagers で抽出する hadolint のフックで、pre-commit のフックと同じに扱う。",
 				"フックは開発者のローカルでだけ動き、CI は .pre-commit-config.yaml を実行しない。",
 				"そのため CI が通っても、更新後のフックが動くことの確認にはならない。",
 				"手動マージ待ちの PR がフックの数だけ並ぶと prConcurrentLimit の枠を埋め、自動マージされるほかの更新の PR が作られなくなる。",
 				"そのため pre-commit の更新は 1 つの PR にまとめる。matchManagers で絞っているので、自動マージされる npm 側の更新とは混ざらない。major は separateMajorMinor の既定で別の PR になる。"
 			],
-			"matchManagers": ["pre-commit"],
+			"matchManagers": ["pre-commit", "custom.regex"],
 			"groupName": "pre-commit hooks",
 			"automerge": false
 		},
@@ -118,7 +134,7 @@
 				"フックだけを上げると、いま CI と一致している gitleaks / hadolint / typos の版がずれる。更新 PR をそのままマージしないよう、手順を PR 本文に出す。",
 				"対象から外す (enabled: false) 方法は採らない。外すと更新の通知が無くなるため。"
 			],
-			"matchManagers": ["pre-commit"],
+			"matchManagers": ["pre-commit", "custom.regex"],
 			"matchPackageNames": [
 				"gitleaks/gitleaks",
 				"hadolint/hadolint",
