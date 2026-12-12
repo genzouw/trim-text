@@ -12,8 +12,8 @@ usage() {
   exit 1
 }
 
-# 非負整数（10進数）であることを検証する。sed 等のコマンド文字列へ展開する
-# 数値引数のサニタイズを行い、コマンドインジェクションを防止する。
+# 非負整数（10進数）であることを検証する。数値引数は算術式展開（$((...))）と awk の -v へ
+# 渡すため、ここで検証してコマンドインジェクションと数値以外の値を防ぐ。
 validate_non_negative_integer() {
   local name="${1}"
   local value="${2}"
@@ -21,6 +21,41 @@ validate_non_negative_integer() {
     echo "error: ${name} must be a non-negative integer (got: ${value})" >&2
     exit 1
   fi
+}
+
+# 各行の左から ${1} 文字、右から ${2} 文字を削る。左右の合計が行の文字数以上の行は空行になる。
+# sed の正規表現の繰り返し（s/^.\{N\}//）では書かない。行の長さが N 未満だと一致せずに
+# 行がそのまま残り、繰り返し回数の上限（BusyBox sed は 255）を超えるとエラーになるため。
+# awk の length・substr は、実装によって文字単位にもバイト単位にもなる（BusyBox awk と
+# macOS の awk はバイト単位）。そこで LC_ALL=C でバイト単位に揃え、入力を UTF-8 として、
+# 継続バイト（0x80〜0xBF）を直前の文字に含めて数える。ロケールが UTF-8 でなくても同じ結果になる。
+# 行の区切りは LF だけで、CRLF の CR は行の内容の 1 文字として数える。
+trim_columns() {
+  LC_ALL=C awk -v l="${1}" -v r="${2}" '
+    BEGIN { l += 0; r += 0 }
+    # -l と -r がどちらも 0 なら、行をそのまま出力する
+    l == 0 && r == 0 { print; next }
+    # ASCII だけの行は 1 バイトが 1 文字のため、そのまま切り出す
+    !/[\200-\377]/ {
+      n = length($0) - l - r
+      print (n > 0 ? substr($0, l + 1, n) : "")
+      next
+    }
+    {
+      # 1 文字ごとに LF を後ろに付け、LF で分けて c[1..n] に 1 文字ずつ入れる。
+      # 行は LF を含まないため、区切りと文字が混ざらない。行頭の継続バイトは 1 文字として扱う。
+      # substr で 1 バイトずつ調べると、BusyBox awk では長い行で処理時間が行の長さの 2 乗で増える
+      s = $0
+      gsub(/[^\200-\277][\200-\277]*|[\200-\277]+/, "&\n", s)
+      n = split(s, c, "\n") - 1
+      # 左の l 文字と右の r 文字のバイト数を除き、残す部分の先頭 p と末尾 q のバイト位置を求める
+      p = 1
+      for (i = 1; i <= l && i <= n; i++) p += length(c[i])
+      q = length($0)
+      for (i = n; i > n - r && i > l; i--) q -= length(c[i])
+      print substr($0, p, q - p + 1)
+    }
+  '
 }
 
 while getopts ":${opts}" opt; do
@@ -53,6 +88,6 @@ shift $((OPTIND - 1))
 # 末尾 N 行をスキップする実装に置き換える（標準入力をすべて読み込んだ後に
 # 先頭 NR-N 行のみ出力する）。
 cat |
-  sed "s/^.\{${TRIM_LEFT:-0}\}//; s/.\{${TRIM_RIGHT:-0}\}\$//;" |
+  trim_columns "${TRIM_LEFT:-0}" "${TRIM_RIGHT:-0}" |
   tail -n "+$((10#${TRIM_TOP:-0} + 1))" |
   awk -v n="${TRIM_BOTTOM:-0}" '{ buf[NR] = $0 } END { for (i = 1; i <= NR - n; i++) print buf[i] }'

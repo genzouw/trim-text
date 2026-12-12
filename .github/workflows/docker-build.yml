@@ -194,3 +194,38 @@ jobs:
             exit 1
           fi
           echo "Special chars / empty lines smoke test passed"
+
+      # 配布イメージの BusyBox sed は正規表現の繰り返し回数が 255 までのため、
+      # tt が列の削除に正規表現の繰り返しを使わず、256 以上の値でも動くことを確かめる。
+      # 400 文字の行は 100 文字残り、-l より短い行は空行になる。
+      - name: Smoke test (-l300 trims long lines and blanks short lines)
+        run: |
+          set -eu
+          printf '%0400d\nabc\n' 0 | tr 0 x >"${RUNNER_TEMP}/l300-input.txt"
+          printf '%0100d\n\n' 0 | tr 0 x >"${RUNNER_TEMP}/l300-expected.txt"
+          docker run -i --rm trim-text:ci -l300 \
+            <"${RUNNER_TEMP}/l300-input.txt" >"${RUNNER_TEMP}/l300-actual.txt"
+          if ! cmp "${RUNNER_TEMP}/l300-expected.txt" "${RUNNER_TEMP}/l300-actual.txt"; then
+            echo "::error::-l300 smoke test failed"
+            echo "actual:"
+            od -c "${RUNNER_TEMP}/l300-actual.txt" | tail -n 5
+            exit 1
+          fi
+          echo "-l300 smoke test passed"
+
+      # BusyBox awk はロケールに関係なくバイト単位で動き、tests/tt.bats を実行するホストの
+      # awk とは実装が異なるため、UTF-8 の文字単位で削ることを配布イメージで確かめる。
+      - name: Smoke test (multibyte characters)
+        run: |
+          set -eu
+          actual=$(printf 'あいうえお\né€a😀\n' | docker run -i --rm trim-text:ci -l1 -r1)
+          expected=$(printf 'いうえ\n€a')
+          if [ "${actual}" != "${expected}" ]; then
+            echo "::error::Multibyte smoke test failed"
+            echo "expected:"
+            echo "${expected}"
+            echo "actual:"
+            echo "${actual}"
+            exit 1
+          fi
+          echo "Multibyte smoke test passed"
