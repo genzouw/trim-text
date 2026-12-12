@@ -37,15 +37,14 @@ setup() {
 }
 
 @test "trimming more columns than available produces blank lines" {
-  # 出力の改行を | に置き換え、各行の内容と行数をまとめて比べる（$output は末尾の改行を落とすため）
-  for l in 3 100 99999999999999999999; do
-    run bash -c "set -o pipefail; printf 'abc\nde\n' | '${TT}' -l${l} | tr '\n' '|'"
+  # 出力の改行を | に置き換え、各行の内容と行数をまとめて比べる（$output は末尾の改行を落とすため）。
+  # ASCII の行と非 ASCII の行（あい）は切り出す経路が異なるため、両方を入れる。
+  # あい は 2 文字のため、-l3・-r3 で行の文字数を超える
+  for opt in -l3 -l100 -l99999999999999999999 -r3 -r100 -r99999999999999999999; do
+    run bash -c "set -o pipefail; printf 'abc\nde\nあい\n' | '${TT}' ${opt} | tr '\n' '|'"
     [ "${status}" -eq 0 ]
-    [ "${output}" = "||" ]
+    [ "${output}" = "|||" ]
   done
-  run bash -c "set -o pipefail; printf 'abc\nde\n' | '${TT}' -r100 | tr '\n' '|'"
-  [ "${status}" -eq 0 ]
-  [ "${output}" = "||" ]
 }
 
 @test "-l and -r whose sum reaches the line length produce a blank line" {
