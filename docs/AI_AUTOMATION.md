@@ -242,7 +242,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 
 - **目的**: Pull Request のタイトルが [Conventional Commits](https://www.conventionalcommits.org/) の形式になっているかをチェックし、コミット履歴の形式を揃えます（`AGENTS.md` 11 章）。
 - **設定ファイル**: `.github/workflows/semantic-pr.yml`（検査の実体は [genzouw/ci-workflows](https://github.com/genzouw/ci-workflows) の reusable workflow `semantic-pr.yml`）
-- **特徴**: `amannn/action-semantic-pull-request` を使用して PR タイトルを検証します。コミットが 1 つだけの PR では、squash merge で GitHub がそのコミットメッセージを既定に使うため、コミットメッセージも検証します。タイトルを読むだけで書き込みを伴わないため、`pull_request` で起動し、フォークからの PR も検証できます。公開 OSS リポジトリ向けの Action として無料で利用可能です。
+- **特徴**: `amannn/action-semantic-pull-request` を使用して PR タイトルを検証します。コミットが 1 つだけの PR では、コミットメッセージも検証します。rebase merge ではコミットメッセージがそのまま main に入り、`commitlint.yml` は Renovate と Dependabot の PR を検査しないためです。タイトルを読むだけで書き込みを伴わないため、`pull_request` で起動し、フォークからの PR も検証できます。公開 OSS リポジトリ向けの Action として無料で利用可能です。
 - **事前設定**:
   1. 特に追加の設定は不要です。Pull Request 作成時・編集時に GitHub Actions 上で自動的に実行されます。
 
