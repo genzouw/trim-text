@@ -482,7 +482,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 - **設定ファイル**: `.github/workflows/docker-build.yml`（`publish` ジョブ）
 - **特徴**: `publish` ジョブはイメージを再ビルドしません。`build` ジョブが Trivy・Dockle・container-structure-test・Dive・スモークテストにかけたイメージを artifact で受け取り、ダイジェストの一致を確かめてから `sha-<コミットの先頭 7 桁>` のタグで push します。`latest` のタグは、実行のコミットが `main` の先頭と一致するときだけ付けます。古い実行を再実行したときに、`latest` が `main` より古いイメージへ戻らないようにするためです。push の後は認証なしでレジストリへ問い合わせ、push した各タグが検査したイメージのダイジェストを指すことを確かめます。公開したダイジェストは、ジョブサマリに `ghcr.io/genzouw/trim-text@sha256:…` の形で出力します。
 - **費用と権限**: 認証には組み込みの `GITHUB_TOKEN` を使い、新しい Secret は要りません。`packages: write` は `publish` ジョブだけに付け、PR の実行には渡しません。[GitHub Packages の課金のドキュメント](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-packages/about-billing-for-github-packages)のとおり、公開パッケージの利用は無料です（"GitHub Packages usage is free for public packages."）。
-- **公開しない実行**: PR と週次の schedule 実行では、検査だけを行い、公開しません。
+- **公開しない実行**: PR と週次の schedule 実行、fork の `main` への push では、検査だけを行い、公開しません。
 - **事前設定**:
   1. 初回の公開の後、パッケージの visibility が Public であることを確認します。非公開のままだと、`publish` ジョブの「Verify published image without credentials」が失敗します。その場合は、パッケージの Package settings で visibility を Public に変更します。変更の後は、`main` の最新の実行の失敗したジョブを artifact の保持期間（1 日）のうちに再実行するか、次の `main` への push を待ちます。それより古い実行を再実行しても、公開されるのは `sha-<コミットの先頭 7 桁>` のタグだけで、`latest` は変わりません。再実行は同じ concurrency グループに入るため、進行中の `main` への push の実行を取り消します。進行中の実行が終わってから再実行します。
   2. 本リポジトリと紐づかない同名のパッケージが既にある場合、`GITHUB_TOKEN` での push は拒否されます。そのパッケージの Package settings の「Manage Actions access」で、本リポジトリに Write の権限を付与します。

@@ -28,8 +28,9 @@ permissions:
 
 env:
   # イメージを GHCR へ公開する実行かどうか。build ジョブの artifact の保存と publish ジョブの
-  # 起動は、この値だけで判定する。
-  PUBLISH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  # 起動は、この値だけで判定する。fork の main への push では、fork の GITHUB_TOKEN が
+  # ghcr.io/genzouw/trim-text へ push できず publish ジョブが毎回失敗するため、本リポジトリに限る。
+  PUBLISH_IMAGE: ${{ github.repository == 'genzouw/trim-text' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
   build:
