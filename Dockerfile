@@ -1,6 +1,8 @@
 FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 LABEL maintainer "genzouw <genzouw@gmail.com>"
+# GHCR はこのラベルで、公開したイメージのパッケージをリポジトリへ紐づける。
+LABEL org.opencontainers.image.source="https://github.com/genzouw/trim-text"
 
 RUN apk upgrade --no-cache \
   && apk add --no-cache \

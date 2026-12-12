@@ -1,13 +1,16 @@
 # trim-text
 
-[![Docker Pulls](https://img.shields.io/docker/pulls/genzouw/trim-text.svg?style=for-the-badge)](https://hub.docker.com/r/genzouw/trim-text/)
-[![Docker Cloud Automated build](https://img.shields.io/docker/cloud/automated/genzouw/trim-text.svg?style=for-the-badge)](https://hub.docker.com/r/genzouw/trim-text/)
+[![Docker Build](https://img.shields.io/github/actions/workflow/status/genzouw/trim-text/docker-build.yml?branch=main&event=push&label=docker%20build&style=for-the-badge)](https://github.com/genzouw/trim-text/actions/workflows/docker-build.yml)
 [![OpenSSF Best Practices](https://img.shields.io/badge/OpenSSF_Best_Practices-in_progress-yellow?style=for-the-badge)](https://www.bestpractices.dev/)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/genzouw/trim-text/badge)](https://scorecard.dev/viewer/?uri=github.com/genzouw/trim-text)
 
 ## Description
 
 This Docker image is intended to provide a UI that integrates command line text cut operations.
+
+The image is published to the GitHub Container Registry as `ghcr.io/genzouw/trim-text`. On every push to `main`, the Docker Build workflow publishes the image that passed its scans and tests. The image is tagged `latest` and `sha-<first 7 characters of the commit>`.
+
+The Docker Hub image `genzouw/trim-text` has not been updated since February 2020. It is based on an Alpine Linux release that is no longer supported, runs as root, and does not validate option values. Use `ghcr.io/genzouw/trim-text` instead.
 
 ## Demo
 
@@ -22,13 +25,13 @@ $ cat >sample.txt <<EOF
 EOF
 
 # Remove one line from top, bottom, left and right
-$ cat sample.txt | docker run -i genzouw/trim-text -t1 -b1 -l1 -r1
+$ cat sample.txt | docker run -i ghcr.io/genzouw/trim-text -t1 -b1 -l1 -r1
 2**
 *3*
 **4
 
 # Same as previous example
-$ docker run -i genzouw/trim-text -t1 -b1 -l1 -r1 < sample.txt
+$ docker run -i ghcr.io/genzouw/trim-text -t1 -b1 -l1 -r1 < sample.txt
 2**
 *3*
 **4
@@ -37,9 +40,9 @@ $ docker run -i genzouw/trim-text -t1 -b1 -l1 -r1 < sample.txt
 It is convenient to set the following aliases.
 
 ```bash
-echo "alias tt='docker run -i genzouw/trim-text'" >> ~/.bashrc
+echo "alias tt='docker run -i ghcr.io/genzouw/trim-text'" >> ~/.bashrc
 
-alias tt='docker run -i genzouw/trim-text'
+alias tt='docker run -i ghcr.io/genzouw/trim-text'
 ```
 
 ## Requirements
