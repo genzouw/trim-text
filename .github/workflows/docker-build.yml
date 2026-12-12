@@ -195,7 +195,7 @@ jobs:
           fi
           echo "Special chars / empty lines smoke test passed"
 
-      # 配布イメージの BusyBox sed は正規表現の繰り返し回数が 255 までのため、
+      # Docker イメージの BusyBox sed は正規表現の繰り返し回数が 255 までのため、
       # tt が列の削除に正規表現の繰り返しを使わず、256 以上の値でも動くことを確かめる。
       # 400 文字の行は 100 文字残り、-l より短い行は空行になる。
       - name: Smoke test (-l300 trims long lines and blanks short lines)
@@ -214,7 +214,7 @@ jobs:
           echo "-l300 smoke test passed"
 
       # BusyBox awk はロケールに関係なくバイト単位で動き、tests/tt.bats を実行するホストの
-      # awk とは実装が異なるため、UTF-8 の文字単位で削ることを配布イメージで確かめる。
+      # awk とは実装が異なるため、UTF-8 の文字単位で削ることを Docker イメージで確かめる。
       - name: Smoke test (multibyte characters)
         run: |
           set -eu
