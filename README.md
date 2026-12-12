@@ -8,7 +8,7 @@
 
 This Docker image is intended to provide a UI that integrates command line text cut operations.
 
-The image is published to the GitHub Container Registry as `ghcr.io/genzouw/trim-text`. On every push to `main`, the Docker Build workflow publishes the image that passed its scans and tests. The image is tagged `latest` and `sha-<first 7 characters of the commit>`.
+The image is published to the GitHub Container Registry as `ghcr.io/genzouw/trim-text`. On every push to `main`, the Docker Build workflow publishes the image that passed its scans and tests. Each image is tagged `sha-<first 7 characters of the commit>`, and the image built from the latest commit on `main` is also tagged `latest`.
 
 The Docker Hub image `genzouw/trim-text` has not been updated since February 2020. It is based on an Alpine Linux release that is no longer supported, runs as root, and does not validate option values. Use `ghcr.io/genzouw/trim-text` instead.
 

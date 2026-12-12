@@ -299,9 +299,21 @@ jobs:
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ github.token }}
         # 公開するタグは、次のステップで確かめるためにファイルへ書き出す。
+        # latest は、この実行のコミットが main の先頭と一致するときだけ付ける。古い実行を再実行したときに、
+        # latest が main より古いイメージへ戻らないようにするため。main の先頭を取得できなければ push しない。
         run: |
           set -euo pipefail
-          printf '%s\n' latest "sha-${GITHUB_SHA::7}" >"${RUNNER_TEMP}/pushed-tags.txt"
+          if ! main_sha=$(git ls-remote --exit-code "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1) \
+            || [[ ! "${main_sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Cannot resolve the HEAD of main: '${main_sha:-}'"
+            exit 1
+          fi
+          printf '%s\n' "sha-${GITHUB_SHA::7}" >"${RUNNER_TEMP}/pushed-tags.txt"
+          if [ "${main_sha}" = "${GITHUB_SHA}" ]; then
+            printf '%s\n' latest >>"${RUNNER_TEMP}/pushed-tags.txt"
+          else
+            echo "::warning::main has moved to ${main_sha}; latest is left unchanged"
+          fi
           trap 'docker logout ghcr.io' EXIT
           printf '%s' "${REGISTRY_PASSWORD}" \
             | docker login ghcr.io --username "${REGISTRY_USER}" --password-stdin
