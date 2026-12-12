@@ -12,6 +12,7 @@
 - **禁止**: 上記に該当する API キーやトークンを `Secrets` として要求する Workflow を新規追加すること。
 - **許可**: GitHub Marketplace の公開 OSS リポジトリ向け無料プラン、GitHub App の公開 OSS リポジトリ向け無料利用枠、および完全無料の Action のみ。
 - **必須**: 本リポジトリは GitHub Actions の「Allowed actions」設定を `selected` にしており、GitHub 製・認証済みクリエイター製・および明示的に許可リストへ登録した Action だけが実行できます。許可されていない Action を `uses:` に指定したワークフローは、ジョブが 1 つも起動しないまま `startup_failure` で終了します（PR のチェック一覧にも現れないため、見落としやすい点に注意してください）。サードパーティ製の CLI ツールを利用したい場合は、Action を追加するのではなく、公式リリースのバイナリを SHA256 で検証してから実行するローカルの composite action（`.github/actions/setup-*`）として実装してください。
+- **必須**: ワークフローのトリガーに `pull_request_target` を使わないでください。GitHub は 2026-12-02 から、Actions のイベントポリシーを明示していない公開リポジトリに対し、このイベントを既定のポリシーで禁止しています（[Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)）。禁止されたワークフローは、許可されていない Action と同じく、ジョブが 1 つも起動しないまま `startup_failure` で終了します。本リポジトリでも 5 本のワークフローが 2026-12-03 から止まっていました（#493）。PR を契機に書き込みを伴う処理は `pull_request` で起動し、ジョブに `if: github.event.pull_request.head.repo.full_name == github.repository` を付けて、同一リポジトリのブランチからの PR に限定してください。フォークからの PR では `GITHUB_TOKEN` が読み取り専用になり、書き込みが失敗するためです。
 - **必須**: PR で新たな CI サービスを追加する場合は、PR 説明文に「公開 OSS リポジトリで無料利用可能であること」「課金が発生しないこと」を明示してください。あわせて、それを確認できる公式の料金プランやドキュメントの URL を提示すること。
 - **例外**: 上記ポリシーから外れる導入を検討する場合は、PR を作成する前に Issue で提案し、リポジトリオーナーの明示的な承認を得てください。承認のない有料サービス導入 PR はクローズされます。
 
@@ -240,8 +241,8 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 ### 20. Semantic Pull Request (Pull Request タイトル検証)
 
 - **目的**: Pull Request のタイトルが [Conventional Commits](https://www.conventionalcommits.org/) の形式になっているかをチェックし、コミット履歴の形式を揃えます（`AGENTS.md` 11 章）。
-- **設定ファイル**: `.github/workflows/semantic-pull-request.yml`
-- **特徴**: `amannn/action-semantic-pull-request` を使用して PR タイトルを検証します。公開 OSS リポジトリ向けの Action として無料で利用可能です。
+- **設定ファイル**: `.github/workflows/semantic-pr.yml`（検査の実体は [genzouw/ci-workflows](https://github.com/genzouw/ci-workflows) の reusable workflow `semantic-pr.yml`）
+- **特徴**: `amannn/action-semantic-pull-request` を使用して PR タイトルを検証します。コミットが 1 つだけの PR では、squash merge で GitHub がそのコミットメッセージを既定に使うため、コミットメッセージも検証します。タイトルを読むだけで書き込みを伴わないため、`pull_request` で起動し、フォークからの PR も検証できます。公開 OSS リポジトリ向けの Action として無料で利用可能です。
 - **事前設定**:
   1. 特に追加の設定は不要です。Pull Request 作成時・編集時に GitHub Actions 上で自動的に実行されます。
 
@@ -340,15 +341,16 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 
 - **目的**: プルリクエストがクローズ（マージまたは破棄）された際に、そのプルリクエストに関連づけられた不要な GitHub Actions キャッシュを自動的に削除します。これにより、リポジトリのキャッシュ容量（既定の無償容量10GB。リポジトリや組織の設定で変更可能）の圧迫やメインブランチのキャッシュの意図せぬ eviction を防ぎます。
 - **設定ファイル**: `.github/workflows/cleanup-caches.yml`
-- **特徴**: `pull_request_target` イベントの `closed` をトリガーとして動作し、GitHub CLI (`gh cache delete`) を使用してキャッシュを削除します。外部の有料 LLM API キーなどを必要とせず、完全無料で動作します。認証には組み込みの `GITHUB_TOKEN` を使用します。
+- **特徴**: `pull_request` イベントの `closed` をトリガーとして動作し、GitHub CLI (`gh cache delete`) を使用してキャッシュを削除します。対象は同一リポジトリのブランチからの PR だけです。フォークからの PR では `GITHUB_TOKEN` が読み取り専用になりキャッシュを削除できないため、そのキャッシュは GitHub の自動削除（7 日間未使用または容量超過）に任せます。外部の有料 LLM API キーなどを必要とせず、完全無料で動作します。認証には組み込みの `GITHUB_TOKEN` を使用します。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
 ### 35. 初回コントリビュータへの自動挨拶
 
-- **目的**: はじめて Issue や Pull Request を作成したコントリビュータに対して、感謝のメッセージ（日本語）を自動的に投稿します。コミュニティへの参加を歓迎し、円滑なコミュニケーションを促進します。
+- **目的**: はじめて Issue を作成したコントリビュータに対して、感謝のメッセージ（日本語）を自動的に投稿します。コミュニティへの参加を歓迎し、円滑なコミュニケーションを促進します。
 - **設定ファイル**: `.github/workflows/first-interaction.yml`
-- **特徴**: 当初は GitHub 公式の [`actions/first-interaction`](https://github.com/actions/first-interaction) の利用を検討しました。しかし固定 SHA 時点の実装には、`with:` 入力キーの区切り文字の不一致により常に失敗する不具合がありました。加えて、PR の初回判定が投稿者を区別しない未修正の上流バグ（[actions/first-interaction#402](https://github.com/actions/first-interaction/pull/402)）もありました。そのため採用を見送り、GitHub CLI ([`gh api`](https://cli.github.com/manual/gh_api) / [`gh issue comment`](https://cli.github.com/manual/gh_issue_comment) / [`gh pr comment`](https://cli.github.com/manual/gh_pr_comment)) で投稿者ごとの Issue/PR 件数を数える最小実装に置き換えています。組み込みの `GITHUB_TOKEN` のみを使用し、外部サービスや API キーに依存しません。そのため [GitHub Actions の料金プラン](https://docs.github.com/en/billing/concepts/product-billing/github-actions)上、公開 OSS リポジトリで完全に無料で利用可能です。
+- **特徴**: 当初は GitHub 公式の [`actions/first-interaction`](https://github.com/actions/first-interaction) の利用を検討しました。しかし固定 SHA 時点の実装には、`with:` 入力キーの区切り文字の不一致により常に失敗する不具合がありました。そのため採用を見送り、GitHub CLI ([`gh api`](https://cli.github.com/manual/gh_api) / [`gh issue comment`](https://cli.github.com/manual/gh_issue_comment)) で投稿者ごとの Issue 件数を数える最小実装に置き換えています。組み込みの `GITHUB_TOKEN` のみを使用し、外部サービスや API キーに依存しません。そのため [GitHub Actions の料金プラン](https://docs.github.com/en/billing/concepts/product-billing/github-actions)上、公開 OSS リポジトリで完全に無料で利用可能です。
+- **注意**: はじめての Pull Request への挨拶は 2026-12 に廃止しました（#493）。外部の投稿者の Pull Request はフォークから来ますが、`pull_request` ではフォークの Pull Request にコメントを投稿できません。`pull_request_target` は、公開リポジトリでは GitHub の既定のポリシーにより禁止されています。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
@@ -451,7 +453,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 
 - **目的**: 新しく作成された Pull Request のタイトルと本文を、ローカル LLM を用いて日本語に自動翻訳し、コメントとして投稿します。
 - **設定ファイル**: `.github/workflows/ai-pr-translator.yml`
-- **特徴**: GitHub-hosted runner 上で直接 [Ollama](https://ollama.com/) を起動し、軽量モデル (`qwen2.5:0.5b`) を利用して推論します。外部の LLM プロバイダの API に依存せず、API キー（Secrets）も必要としないため、公開リポジトリで完全に無料で動作します。フォークからの PR にも対応するため、`pull_request_target` をトリガーとして使用しています。
+- **特徴**: GitHub-hosted runner 上で直接 [Ollama](https://ollama.com/) を起動し、軽量モデル (`qwen2.5:0.5b`) を利用して推論します。外部の LLM プロバイダの API に依存せず、API キー（Secrets）も必要としないため、公開リポジトリで完全に無料で動作します。`pull_request` で起動し、同一リポジトリのブランチからの PR だけを翻訳します。フォークからの PR では `GITHUB_TOKEN` が読み取り専用になり、コメントを投稿できないためです。モデルのキャッシュは復元だけを行い、Issue 用の翻訳とラベル付け（43・45 を参照）が保存したものを使います。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
