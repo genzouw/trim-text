@@ -38,15 +38,6 @@ jobs:
           echo "${OLLAMA_SHA256}  ollama.tar.zst" | sha256sum -c -
           sudo tar --zstd -C /usr/local -xf ollama.tar.zst
 
-      # 復元だけを行う。pull_request の実行が保存するキャッシュは PR の範囲に
-      # 入り、翻訳は PR ごとに opened で 1 回しか動かないため再利用されない。
-      # main の範囲には、Issue 用の翻訳・ラベル付けのワークフローが同じキーで保存している。
-      - name: Restore Ollama Models
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.ollama
-          key: ollama-models-qwen2.5-0.5b
-
       - name: Start Ollama Server
         run: |
           ollama serve > ollama.log 2>&1 &
