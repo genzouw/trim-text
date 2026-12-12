@@ -341,7 +341,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 
 - **目的**: プルリクエストがクローズ（マージまたは破棄）された際に、そのプルリクエストに関連づけられた不要な GitHub Actions キャッシュを自動的に削除します。これにより、リポジトリのキャッシュ容量（既定の無償容量10GB。リポジトリや組織の設定で変更可能）の圧迫やメインブランチのキャッシュの意図せぬ eviction を防ぎます。
 - **設定ファイル**: `.github/workflows/cleanup-caches.yml`
-- **特徴**: `pull_request` イベントの `closed` をトリガーとして動作し、GitHub CLI (`gh cache delete`) を使用してキャッシュを削除します。対象は同一リポジトリのブランチからの PR だけです。フォークからの PR では `GITHUB_TOKEN` が読み取り専用になりキャッシュを削除できないため、そのキャッシュは GitHub の自動削除（7 日間未使用または容量超過）に任せます。外部の有料 LLM API キーなどを必要とせず、完全無料で動作します。認証には組み込みの `GITHUB_TOKEN` を使用します。
+- **特徴**: `pull_request` イベントの `closed` をトリガーとして動作し、GitHub CLI (`gh cache delete`) を使用してキャッシュを削除します。対象は同一リポジトリのブランチからの PR だけです。フォークからの PR では `GITHUB_TOKEN` が読み取り専用になりキャッシュを削除できないため、そのキャッシュは GitHub の自動削除（7 日間未使用または容量超過）に任せます。マージコンフリクトが残ったまま閉じた PR のキャッシュも、同じく自動削除に任せます。`pull_request` のワークフローは、コンフリクトのある PR では起動しないためです（[Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)）。外部の有料 LLM API キーなどを必要とせず、完全無料で動作します。認証には組み込みの `GITHUB_TOKEN` を使用します。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
