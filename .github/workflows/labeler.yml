@@ -1,7 +1,9 @@
 name: PR Labeler
 
+# pull_request_target は使わない。GitHub は公開リポジトリでこのイベントを
+# 既定で禁止しており、許可のポリシーを置かないと startup_failure で止まる。
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 concurrency:
@@ -14,6 +16,9 @@ permissions: {}
 jobs:
   labeler:
     name: Auto Labeler
+    # フォークからの PR では GITHUB_TOKEN が読み取り専用になり、ラベルを
+    # 更新できないため、同一リポジトリのブランチからの PR に限定する。
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # actions/labeler が PR ラベル更新のために必要とする最小権限。
