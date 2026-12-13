@@ -37,11 +37,71 @@ setup() {
 }
 
 @test "trimming more columns than available produces blank lines" {
-  run bash -c "printf 'abc\nde\n' | '${TT}' -l100"
+  # 出力の改行を | に置き換え、各行の内容と行数をまとめて比べる（$output は末尾の改行を落とすため）。
+  # ASCII の行と非 ASCII の行（あい）は切り出す経路が異なるため、両方を入れる。
+  # あい は 2 文字のため、-l3・-r3 で行の文字数を超える
+  for opt in -l3 -l100 -l99999999999999999999 -r3 -r100 -r99999999999999999999; do
+    run bash -c "set -o pipefail; printf 'abc\nde\nあい\n' | '${TT}' ${opt} | tr '\n' '|'"
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "|||" ]
+  done
+}
+
+@test "-l and -r whose sum reaches the line length produce a blank line" {
+  run bash -c "set -o pipefail; printf 'abcd\nabcdef\n' | '${TT}' -l2 -r3 | tr '\n' '|'"
   [ "${status}" -eq 0 ]
-  # 各行が空文字列になり、行数は維持される
-  line_count=$(printf '%s' "${output}" | wc -l | tr -d ' ')
-  [ "${line_count}" = "1" ] # printf '%s' は末尾改行を付けないため、2 行のうち最後の \n のみカウントされる
+  [ "${output}" = "|c|" ]
+}
+
+@test "-l and -r of 256 or more trim long lines" {
+  # 列の削除を sed の正規表現の繰り返しに戻すと落ちるよう、BusyBox sed の上限 255 と GNU sed の上限 32767 の両方を超える値で確かめる
+  run bash -c "set -o pipefail; printf '%040000d\n' 0 | tr 0 x | '${TT}' -l33000 -r300 | tr '\n' '|'"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf '%06700d|' 0 | tr 0 x)" ]
+  # マルチバイト文字の行でも同じく削る（300 個の あ、い、300 個の う から い だけが残る）
+  run bash -c "set -o pipefail; { printf '%0300d' 0 | sed 's/0/あ/g'; printf 'い'; printf '%0300d\n' 0 | sed 's/0/う/g'; } | '${TT}' -l300 -r300"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "い" ]
+}
+
+@test "leading-zero numeric -l and -r are treated as decimal" {
+  run bash -c "printf '0123456789\n' | '${TT}' -l08 -r01"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "8" ]
+}
+
+@test "-l and -r count multibyte characters, not bytes" {
+  run bash -c "printf 'あいうえお\n' | '${TT}' -l1 -r1"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "いうえ" ]
+}
+
+@test "-l and -r treat input as UTF-8 even in the C locale" {
+  # 1〜4 バイトの文字を混ぜ、ロケールに関係なく UTF-8 の 1 文字ずつ削ることを確かめる。
+  # バイト単位で削ると、é と 😀 の途中のバイトが残る
+  run env LC_ALL=C bash -c "printf 'aé€😀z\n' | '${TT}' -l2 -r2"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "€" ]
+}
+
+@test "continuation bytes at the start of a line count as one character" {
+  # UTF-8 として不正な行でも、行の長さ以上を指定すれば空行になる
+  run bash -c "set -o pipefail; printf '\200\200ab\n' | '${TT}' -l1 | tr '\n' '|'"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "ab|" ]
+  run bash -c "set -o pipefail; printf '\200\200ab\n' | '${TT}' -l3 | tr '\n' '|'"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "|" ]
+}
+
+@test "CR of CRLF line endings counts as one character" {
+  # 行の区切りは LF だけで、CR は行の内容の 1 文字として数える。CR を R、LF を | に置き換えて比べる
+  run bash -c "set -o pipefail; printf 'abc\r\n' | '${TT}' -r0 | tr '\r\n' 'R|'"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "abcR|" ]
+  run bash -c "set -o pipefail; printf 'abc\r\n' | '${TT}' -r1 | tr '\r\n' 'R|'"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "abc|" ]
 }
 
 @test "empty stdin yields empty output" {
@@ -129,7 +189,7 @@ first_line_before_stdin_closes() {
 }
 
 @test "shell metacharacter in -l is rejected (injection guard)" {
-  # サニタイズが効かないと sed コマンド文字列へ展開され任意コード実行のリスクがある
+  # 検証が効かないと、数値でない値が awk の -v へそのまま渡る
   run bash -c "printf 'x\n' | '${TT}' '-l;id'"
   [ "${status}" -ne 0 ]
   [[ "${output}" == *"must be a non-negative integer"* ]]
