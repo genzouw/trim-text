@@ -3,6 +3,9 @@ metadataTest:
   labels:
     - key: "maintainer"
       value: "genzouw <genzouw@gmail.com>"
+    # GHCR のパッケージをリポジトリへ紐づけるラベル。消すと紐づけの手がかりが無くなる。
+    - key: "org.opencontainers.image.source"
+      value: "https://github.com/genzouw/trim-text"
   entrypoint: ["/app/tt"]
   workdir: "/app"
 

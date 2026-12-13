@@ -14,7 +14,9 @@ on:
     - cron: "0 0 * * 1"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # schedule と push はどちらも github.ref が refs/heads/main になる。イベント名をグループに
+  # 含め、週次の schedule 実行が、イメージを公開する main への push の実行を取り消さないようにする。
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -23,6 +25,12 @@ permissions:
   # actions: write はキャッシュ書き込みには不要（必要なのは gh cache delete 等の
   # Actions 管理 API 操作時のみ）。詳細は #144。
   contents: read
+
+env:
+  # イメージを GHCR へ公開する実行かどうか。build ジョブの artifact の保存と publish ジョブの
+  # 起動は、この値だけで判定する。fork の main への push では、fork の GITHUB_TOKEN が
+  # ghcr.io/genzouw/trim-text へ push できず publish ジョブが毎回失敗するため、本リポジトリに限る。
+  PUBLISH_IMAGE: ${{ github.repository == 'genzouw/trim-text' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
   build:
@@ -33,6 +41,9 @@ jobs:
     name: docker build (image scan & smoke test)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.record-digest.outputs.digest }}
+      publish-image: ${{ env.PUBLISH_IMAGE }}
     env:
       TRIVY_VERSION: 0.70.0
       # Dockle のバージョンは再現性確保のため固定する。
@@ -86,6 +97,39 @@ jobs:
               --cache-to type=gha,mode=max --cache-from type=gha -t trim-text:ci . && break
             [ $i -lt 3 ] && sleep $((i * 15))
           done
+
+      - name: Record image digest
+        id: record-digest
+        # containerd image store（ubuntu-26.04 ランナーの Docker 29 の既定）では、.Id はマニフェストの
+        # ダイジェストで、レジストリへ push したときのダイジェストと同じ値になる。
+        # publish ジョブは load 後とレジストリ側の値をこれと照合し、このジョブで検査したイメージだけを公開する。
+        run: |
+          set -euo pipefail
+          digest=$(docker image inspect trim-text:ci --format '{{.Id}}')
+          if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Unexpected image ID: '${digest}'"
+            exit 1
+          fi
+          echo "digest=${digest}" >>"${GITHUB_OUTPUT}"
+          echo "Image under test: ${digest}"
+
+      # 公開するイメージを publish ジョブへ渡す。検査が後で失敗した場合は publish ジョブが動かず、
+      # artifact は保持期間の後に消える。
+      - name: Save image for publishing
+        if: env.PUBLISH_IMAGE == 'true'
+        run: docker save trim-text:ci -o "${RUNNER_TEMP}/trim-text-image.tar"
+
+      # overwrite: この後のステップが失敗して build ジョブを再実行しても、同名の artifact との
+      # 衝突で保存に失敗しないようにする。
+      - name: Upload image for publishing
+        if: env.PUBLISH_IMAGE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trim-text-image
+          path: ${{ runner.temp }}/trim-text-image.tar
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
 
       # NOTE: スキャン系をスモークテストより前に置いている。逆順にすると、コード変更
       # 起因のスモークテスト失敗のたびにスキャン結果が得られず、セキュリティ上の問題を
@@ -152,6 +196,28 @@ jobs:
             exit 1
           fi
           echo "Smoke test passed"
+
+      # 入力検証の無い旧版の tt を公開しないよう、公開するイメージで不正な値が拒否されることを確かめる。
+      # 拒否されずに成功した場合と、別の理由（イメージが無いなど）で失敗した場合を区別して落とす。
+      - name: Smoke test (non-numeric value is rejected)
+        run: |
+          set -eu
+          if actual=$(printf 'x\n' | docker run -i --rm trim-text:ci -tabc 2>&1); then
+            echo "::error::Invalid value smoke test failed (-tabc was accepted)"
+            echo "actual:"
+            echo "${actual}"
+            exit 1
+          fi
+          case "${actual}" in
+            *"must be a non-negative integer"*) ;;
+            *)
+              echo "::error::Invalid value smoke test failed (unexpected error message)"
+              echo "actual:"
+              echo "${actual}"
+              exit 1
+              ;;
+          esac
+          echo "Invalid value smoke test passed"
 
       - name: Smoke test (no trim - should be no-op)
         run: |
@@ -249,3 +315,102 @@ jobs:
             exit 1
           fi
           echo "Multibyte smoke test passed"
+
+  publish:
+    # build ジョブが検査したイメージを、再ビルドせずに GHCR へ公開する。needs: build により、
+    # build ジョブのステップ（後から足すスモークテストを含む）がすべて成功したときだけ動く。
+    # packages: write はこのジョブだけに付け、PR の実行には渡さない。
+    name: publish image to GHCR
+    needs: build
+    if: needs.build.outputs.publish-image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write # GITHUB_TOKEN で ghcr.io へ push するため
+    env:
+      IMAGE_REPOSITORY: genzouw/trim-text
+      EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Download image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trim-text-image
+          path: ${{ runner.temp }}/image
+
+      - name: Load image and verify digest
+        run: |
+          set -euo pipefail
+          docker load -i "${RUNNER_TEMP}/image/trim-text-image.tar"
+          loaded=$(docker image inspect trim-text:ci --format '{{.Id}}')
+          if [ "${loaded}" != "${EXPECTED_DIGEST}" ]; then
+            echo "::error::Loaded image ${loaded} differs from the image tested in the build job (${EXPECTED_DIGEST})"
+            exit 1
+          fi
+          echo "Loaded image matches the tested image: ${loaded}"
+
+      - name: Push image to GHCR
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ github.token }}
+        # 公開するタグは、次のステップで確かめるためにファイルへ書き出す。
+        # latest は、この実行のコミットが main の先頭と一致するときだけ付ける。古い実行を再実行したときに、
+        # latest が main より古いイメージへ戻らないようにするため。main の先頭を取得できなければ push しない。
+        run: |
+          set -euo pipefail
+          if ! main_sha=$(git ls-remote --exit-code "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1) \
+            || [[ ! "${main_sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Cannot resolve the HEAD of main: '${main_sha:-}'"
+            exit 1
+          fi
+          printf '%s\n' "sha-${GITHUB_SHA::7}" >"${RUNNER_TEMP}/pushed-tags.txt"
+          if [ "${main_sha}" = "${GITHUB_SHA}" ]; then
+            printf '%s\n' latest >>"${RUNNER_TEMP}/pushed-tags.txt"
+          else
+            echo "::warning::main has moved to ${main_sha}; latest is left unchanged"
+          fi
+          trap 'docker logout ghcr.io' EXIT
+          printf '%s' "${REGISTRY_PASSWORD}" \
+            | docker login ghcr.io --username "${REGISTRY_USER}" --password-stdin
+          while IFS= read -r tag; do
+            docker tag trim-text:ci "ghcr.io/${IMAGE_REPOSITORY}:${tag}"
+            docker push "ghcr.io/${IMAGE_REPOSITORY}:${tag}"
+          done <"${RUNNER_TEMP}/pushed-tags.txt"
+
+      - name: Verify published image without credentials
+        # ランナーの認証情報を使わずにレジストリへ問い合わせ、README の利用者と同じ条件で取得できることと、
+        # 各タグが build ジョブで検査したイメージを指すことを確かめる。
+        env:
+          ACCEPT: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json
+        run: |
+          set -euo pipefail
+          if ! token=$(curl -fsS "https://ghcr.io/token?scope=repository:${IMAGE_REPOSITORY}:pull" | jq -er .token); then
+            echo "::error::Cannot pull ghcr.io/${IMAGE_REPOSITORY} anonymously. If the package is private, change its visibility to Public in the package settings."
+            exit 1
+          fi
+          while IFS= read -r tag; do
+            if ! headers=$(curl -fsSI -H "Authorization: Bearer ${token}" -H "Accept: ${ACCEPT}" \
+              "https://ghcr.io/v2/${IMAGE_REPOSITORY}/manifests/${tag}"); then
+              echo "::error::Cannot fetch the manifest of ghcr.io/${IMAGE_REPOSITORY}:${tag} anonymously"
+              exit 1
+            fi
+            remote=$(printf '%s\n' "${headers}" | tr -d '\r' \
+              | awk -F': ' 'tolower($1) == "docker-content-digest" { print $2 }')
+            if [ "${remote}" != "${EXPECTED_DIGEST}" ]; then
+              echo "::error::ghcr.io/${IMAGE_REPOSITORY}:${tag} points to '${remote}', not the tested image ${EXPECTED_DIGEST}"
+              exit 1
+            fi
+            echo "ghcr.io/${IMAGE_REPOSITORY}:${tag} -> ${remote}"
+          done <"${RUNNER_TEMP}/pushed-tags.txt"
+          {
+            echo "### Published image"
+            echo
+            echo "- \`ghcr.io/${IMAGE_REPOSITORY}@${EXPECTED_DIGEST}\`"
+            while IFS= read -r tag; do
+              echo "- \`ghcr.io/${IMAGE_REPOSITORY}:${tag}\`"
+            done <"${RUNNER_TEMP}/pushed-tags.txt"
+          } >>"${GITHUB_STEP_SUMMARY}"
