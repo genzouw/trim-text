@@ -243,6 +243,26 @@ jobs:
           fi
           echo "Excessive trim smoke test passed"
 
+      # tt は -b の値を awk の -v で渡し、数値として比較する。12 行に -b08 を渡すと、
+      # 9〜12 行目で保持していた 1〜4 行目を出力するため、保持する行の入れ替えと、
+      # 先頭が 0 の値を数値として比較することを、配布イメージの BusyBox awk で確かめる。
+      # 文字列として比較する awk では "1" > "08" が真になり、先頭に空行が 8 行出て落ちる。
+      - name: Smoke test (-b08 keeps order and is treated as 8)
+        run: |
+          set -eu
+          actual=$(printf '%s\n' 1 2 3 4 5 6 7 8 9 10 11 12 \
+            | docker run -i --rm trim-text:ci -b08)
+          expected=$(printf '%s\n' 1 2 3 4)
+          if [ "${actual}" != "${expected}" ]; then
+            echo "::error::-b08 smoke test failed"
+            echo "expected:"
+            echo "${expected}"
+            echo "actual:"
+            echo "${actual}"
+            exit 1
+          fi
+          echo "-b08 smoke test passed"
+
       - name: Smoke test (special chars and empty lines)
         run: |
           set -eu

@@ -49,10 +49,18 @@ done
 
 shift $((OPTIND - 1))
 
-# `head -n -N` は GNU 拡張で BSD 系 (macOS) では動作しないため、awk で
-# 末尾 N 行をスキップする実装に置き換える（標準入力をすべて読み込んだ後に
-# 先頭 NR-N 行のみ出力する）。
+# 末尾 N 行を awk で落とす（`head -n -N` は GNU 拡張で、BSD 系 (macOS) では動作しないため）。
+# 直近 N 行だけを buf に保持し、N 行を超えたら最も古い行を出力してから現在の行で置き換える。
+# そのため入力の終わりを待たずに出力が始まり、保持する行数は N を超えない。
+# ただし前段の sed・tail もパイプへの出力を溜めるため、1 行ごとには即時に出力されない。
+# N が 0 のときは読んだ行をそのまま出力する。
 cat |
   sed "s/^.\{${TRIM_LEFT:-0}\}//; s/.\{${TRIM_RIGHT:-0}\}\$//;" |
   tail -n "+$((10#${TRIM_TOP:-0} + 1))" |
-  awk -v n="${TRIM_BOTTOM:-0}" '{ buf[NR] = $0 } END { for (i = 1; i <= NR - n; i++) print buf[i] }'
+  awk -v n="${TRIM_BOTTOM:-0}" '
+    n == 0 { print; next }
+    {
+      if (NR > n) print buf[NR % n]
+      buf[NR % n] = $0
+    }
+  '
