@@ -62,6 +62,10 @@ You have the following options:
 - `-l` : Number of characters to trim from **left**
 - `-r` : Number of characters to trim from **right**
 
+`-l` and `-r` count UTF-8 characters, not bytes, regardless of the locale.
+A line with no more characters than the sum of `-l` and `-r` becomes an empty line.
+Only LF separates lines, so the CR of a CRLF line ending counts as one character.
+
 ## CI/CD Policy (For Contributors and AI Agents)
 
 This repository's CI/CD uses **only services that are free for public OSS repositories**. Some workflows require paid or metered LLM API keys to be configured as GitHub Secrets. Examples include `GEMINI_API_KEY`, `OPENAI_API_KEY`, and `ANTHROPIC_API_KEY`. Such workflows are **not accepted**, and PRs adding them will be closed.
