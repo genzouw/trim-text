@@ -50,6 +50,70 @@ setup() {
   [ -z "${output}" ]
 }
 
+@test "-b equal to or greater than the line count produces empty output" {
+  # 空行だけの出力も検出できるよう、出力のバイト数で確かめる
+  for b in 3 4 100 99999999999999999999; do
+    run bash -c "set -o pipefail; printf 'a\nb\nc\n' | '${TT}' -b${b} | wc -c | tr -d ' '"
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "0" ]
+  done
+}
+
+@test "-b drops only the last N lines and keeps the order" {
+  # 保持する N 行を何周も入れ替えさせ、出力の順序が崩れないことを確かめる
+  run bash -c "printf '%s\n' {1..10} | '${TT}' -b3"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf '%s\n' {1..7})" ]
+}
+
+@test "leading-zero numeric -b is treated as decimal" {
+  # -v で渡した 08 を文字列として比較すると、1 行目から NR > n が真になり結果が変わる
+  run bash -c "printf '%s\n' {1..12} | '${TT}' -b08"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf '%s\n' {1..4})" ]
+}
+
+# ---------- 逐次出力 ----------
+
+# 10 万行を書き込んだ後も tt の標準入力を閉じずにおき、その間に出力された先頭行を表示する。
+# 10 秒待っても出力が無ければ空行を表示する。
+# 行数は、sed・tail・awk が出力を溜めるバッファとパイプの容量より十分に大きくしている。
+first_line_before_stdin_closes() {
+  local hold="${BATS_TEST_TMPDIR}/hold"
+  local out="${BATS_TEST_TMPDIR}/out"
+  local first_line
+  mkfifo "${hold}"
+  # cat が FIFO を読んでいる間は、tt の標準入力が閉じない
+  {
+    seq 1 100000
+    cat "${hold}"
+  } | "${TT}" "$@" >"${out}" &
+  # FIFO の書き込み側を開く。cat が読み取り側を開く（seq が書き終わる）まで、ここで待つ
+  exec 4>"${hold}"
+  for _ in $(seq 1 50); do
+    [ -s "${out}" ] && break
+    sleep 0.2
+  done
+  first_line="$(head -n 1 "${out}")"
+  # 書き込み側を閉じると cat が終わり、tt の標準入力が閉じる
+  exec 4>&-
+  wait
+  printf '%s\n' "${first_line}"
+}
+
+@test "no options: output starts before stdin is closed" {
+  # 入力の終わりを待ってから出力する実装では、先頭行が届かずに失敗する
+  run first_line_before_stdin_closes
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "1" ]
+}
+
+@test "-b1: output starts before stdin is closed" {
+  run first_line_before_stdin_closes -b1
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "1" ]
+}
+
 # ---------- 不正入力（コマンドインジェクション耐性）----------
 
 @test "non-numeric -t is rejected" {
