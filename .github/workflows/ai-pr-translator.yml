@@ -1,8 +1,9 @@
 name: AI PR Translator
 
+# pull_request_target は使わない。GitHub は公開リポジトリでこのイベントを
+# 既定で禁止しており、許可のポリシーを置かないと startup_failure で止まる。
 on:
-  # checkout を行わず、PR 由来の値は env 経由でのみ参照する。fork の PR にも翻訳コメントを投稿するため pull_request_target が必要
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
+  pull_request:
     types: [opened]
 
 concurrency:
@@ -16,6 +17,9 @@ permissions:
 jobs:
   translate:
     name: Translate PR
+    # フォークからの PR では GITHUB_TOKEN が読み取り専用になり、コメントを
+    # 投稿できないため、同一リポジトリのブランチからの PR に限定する。
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,12 +37,6 @@ jobs:
           curl -fsSL -o ollama.tar.zst "https://github.com/ollama/ollama/releases/download/${OLLAMA_VERSION}/ollama-linux-amd64.tar.zst"
           echo "${OLLAMA_SHA256}  ollama.tar.zst" | sha256sum -c -
           sudo tar --zstd -C /usr/local -xf ollama.tar.zst
-
-      - name: Cache Ollama Models
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.ollama
-          key: ollama-models-qwen2.5-0.5b
 
       - name: Start Ollama Server
         run: |
