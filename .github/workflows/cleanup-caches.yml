@@ -1,7 +1,9 @@
 name: Cleanup PR Caches
 
+# pull_request_target は使わない。GitHub は公開リポジトリでこのイベントを
+# 既定で禁止しており、許可のポリシーを置かないと startup_failure で止まる。
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 concurrency:
@@ -14,6 +16,10 @@ permissions:
 jobs:
   cleanup:
     name: Cleanup PR caches
+    # フォークからの PR では GITHUB_TOKEN が読み取り専用になり、actions: write を
+    # 付けられないため、同一リポジトリのブランチからの PR に限定する。
+    # フォーク PR のキャッシュは、GitHub の自動削除（7 日間未使用または容量超過）に任せる。
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

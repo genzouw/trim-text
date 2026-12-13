@@ -12,6 +12,7 @@
 - **禁止**: 上記に該当する API キーやトークンを `Secrets` として要求する Workflow を新規追加すること。
 - **許可**: GitHub Marketplace の公開 OSS リポジトリ向け無料プラン、GitHub App の公開 OSS リポジトリ向け無料利用枠、および完全無料の Action のみ。
 - **必須**: 本リポジトリは GitHub Actions の「Allowed actions」設定を `selected` にしており、GitHub 製・認証済みクリエイター製・および明示的に許可リストへ登録した Action だけが実行できます。許可されていない Action を `uses:` に指定したワークフローは、ジョブが 1 つも起動しないまま `startup_failure` で終了します（PR のチェック一覧にも現れないため、見落としやすい点に注意してください）。サードパーティ製の CLI ツールを利用したい場合は、Action を追加するのではなく、公式リリースのバイナリを SHA256 で検証してから実行するローカルの composite action（`.github/actions/setup-*`）として実装してください。
+- **必須**: ワークフローのトリガーに `pull_request_target` を使わないでください。GitHub は 2026-12-02 から、Actions のイベントポリシーを明示していない公開リポジトリに対し、このイベントを既定のポリシーで禁止しています（[Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)）。禁止されたワークフローは、許可されていない Action と同じく、ジョブが 1 つも起動しないまま `startup_failure` で終了します。本リポジトリでも 5 本のワークフローが 2026-12-03 から止まっていました（#493）。PR を契機に書き込みを伴う処理は `pull_request` で起動し、ジョブに `if: github.event.pull_request.head.repo.full_name == github.repository` を付けて、同一リポジトリのブランチからの PR に限定してください。フォークからの PR では `GITHUB_TOKEN` が読み取り専用になり、書き込みが失敗するためです。
 - **必須**: PR で新たな CI サービスを追加する場合は、PR 説明文に「公開 OSS リポジトリで無料利用可能であること」「課金が発生しないこと」を明示してください。あわせて、それを確認できる公式の料金プランやドキュメントの URL を提示すること。
 - **例外**: 上記ポリシーから外れる導入を検討する場合は、PR を作成する前に Issue で提案し、リポジトリオーナーの明示的な承認を得てください。承認のない有料サービス導入 PR はクローズされます。
 
@@ -100,13 +101,13 @@ AI によるコードレビューは、GitHub App として稼働している Co
 - **事前設定**:
   1. 新規のインストールはできません。
 
-### 5. Repomix (LLM 向けリポジトリコンテキスト生成) とサーチサービス連携
+### 5. Repomix (LLM 向けリポジトリコンテキスト生成)
 
-- **目的**: AI アシスタントや LLM、AI 検索エンジンに対して、リポジトリ全体の構造や主要なコードを読み込ませます。そのためのコンテキストファイル（XML、および `llms.txt` 規格の Markdown）を自動生成します。
+- **目的**: AI アシスタントや LLM に対して、リポジトリ全体の構造や主要なコードを読み込ませます。そのためのコンテキストファイル（XML）を自動生成します。
 - **設定ファイル**: `.github/workflows/repomix.yml`
-- **特徴**: リポジトリの最新状態を常に Artifact として提供します。さらに、GitHub Pages を通じて `llms.txt` および `llms-full.txt` を公開します。これにより、Perplexity や ChatGPT Web Browsing などの AI エージェントからのアクセスを容易にします。また、`repomix.config.json` により、LLM向けにプロジェクト独自のカスタムインストラクションを付与しています。
+- **特徴**: リポジトリの最新状態を常に Artifact（`repomix-output`）として提供します。また、`repomix.config.json` により、LLM向けにプロジェクト独自のカスタムインストラクションを付与しています。GitHub Pages で `llms.txt` を公開する構成は撤去しました（13 を参照）。
 - **事前設定**:
-  1. リポジトリの `Settings` > `Pages` を開きます。**Build and deployment** の Source を **GitHub Actions** に設定し、GitHub Pages を有効化してください。
+  1. 特に追加の設定は不要です。GitHub Actions 上で自動実行されます。
 
 ### 6. OSSF Scorecard (サプライチェーンセキュリティ・品質評価)
 
@@ -132,13 +133,11 @@ AI によるコードレビューは、GitHub App として稼働している Co
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub App [Mend Renovate](https://github.com/apps/renovate) は既にインストール済みです（公開リポジトリは無料）。
 
-### 9. Release Please (旧構成の廃止経緯。現行構成は 46)
+### 9. Release Please (GitHub App 構成。廃止 / 撤去済み)
 
-- **状況**: 旧構成は **撤去しました。** `.github/workflows/release-please.yml` は 2026-10 に削除しています。`GITHUB_TOKEN` 構成で再導入しました（46 を参照）。
+- **状況**: **撤去しました。** GitHub App のトークンを使う構成の `.github/workflows/release-please.yml` は、2026-10 に削除しています。その後 `GITHUB_TOKEN` 構成で再導入しましたが、それも 2026-12 に撤去しました（46 を参照）。
 - **撤去の理由**: 一度も成功していませんでした。2026-05-29 の導入から 2026-10-03 までの 154 回の実行は、すべて失敗しています（#274）。2026-06-04 以降は GitHub App のトークンを使う構成でしたが、参照する Secret（`RELEASE_PLEASE_APP_ID` / `RELEASE_PLEASE_APP_PRIVATE_KEY`）が登録されていませんでした。指定していた `release-type: node` も、`package.json` を持たない本リポジトリには合っていません。この間、GitHub Release は 1 件も作られていません。
-- **再導入の条件**（46 の構成と事前設定の完了で満たします）: 次の 2 点を満たしてください。
-  1. `release-type` を本リポジトリの構成（bash スクリプトと Dockerfile）に合うもの（`simple` など）にする。起点のバージョンは manifest を置かず、`simple` の既定動作に任せています（46 を参照）。
-  2. リリース PR を作成できるトークンを用意する。`GITHUB_TOKEN` を使う場合は、リポジトリ設定で GitHub Actions による Pull Request の作成を許可する必要があります。GitHub App を使う場合は、Secret の登録を確認したうえで、スタブの `allowed_secrets` と 40 章の表へ名前を追記します。
+- **再導入の条件**: 46 の「再導入の条件」を満たしてください。
 
 ### 10. Devcontainer (開発環境のコード化)
 
@@ -171,11 +170,12 @@ AI によるコードレビューは、GitHub App として稼働している Co
 - **事前設定**:
   1. ワークフローに追加された `step-security/harden-runner` アクションにより自動的に適用されます。
 
-### 13. LLM SEO / GEO (AI検索エンジン最適化)
+### 13. LLM SEO / GEO (AI検索エンジン最適化。廃止 / 撤去済み)
 
-- **目的**: Perplexity、ChatGPT Search、Google AI Overviews などの AI 検索エンジンがリポジトリのコンテキストを正しく理解し、参照できるようにします。
-- **設定ファイル**: `.github/workflows/repomix-pages.yml`
-- **特徴**: `llms.txt` だけでなく、`robots.txt` や `sitemap.xml` を自動生成し、AI ボットのクローラビリティを向上させます。また、IndexNowのPing機能を利用し、更新時にリアルタイムで検索エンジンに通知を送信します。
+- **状況**: **撤去しました。** `.github/workflows/repomix-pages.yml` は 2026-12 に削除しています。このワークフローは、Repomix で `llms.txt`・`llms-full.txt`・`robots.txt`・`sitemap.xml` を生成して GitHub Pages で公開し、IndexNow に更新を通知する構成でした。
+- **撤去の理由**: 一度も成功していませんでした。2026-05-30 の導入から 2026-12-13 までの 354 回の実行は、342 回が失敗、12 回が取り消しで、成功は 0 回です（#492）。GitHub Pages が有効になっておらず、公開のステップ（`actions/deploy-pages`）が毎回 404 で失敗していました。IndexNow の通知に使う変数 `INDEXNOW_KEY` も登録されていませんでした。
+- **再導入の条件**: ワークフローを追加する PR をマージする前に、GitHub Pages を有効にしてください。Pages の有効化は genzouw.com の Terraform の管理外のため、`gh api -X POST repos/genzouw/trim-text/pages -f build_type=workflow` で有効にします。有効になったことは、`gh api repos/genzouw/trim-text` の `has_pages` が `true` であることで確かめます。IndexNow に通知する場合は、Actions の変数 `INDEXNOW_KEY` も登録します。
+- **代替**: リポジトリのコンテキスト（XML）は、5 の Repomix が Artifact として生成します。
 
 ### 14. Aider (AI ペアプログラミング)
 
@@ -223,7 +223,7 @@ AI によるコードレビューは、GitHub App として稼働している Co
 ## CI/CD との連携
 
 Renovate によるマイナー・パッチ・digest バージョンの更新などは、自動でマージが行われるように設定されています。pre-commit のフックの更新だけは自動マージの対象外で、人がマージします。
-リリース PR の自動作成（Release Please）は `GITHUB_TOKEN` 構成で再導入しました（46 を参照）。
+リリース PR の自動作成（Release Please）は撤去しています（9・46 を参照）。
 
 ## プルリクエスト作成時の注意事項
 
@@ -240,8 +240,8 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 ### 20. Semantic Pull Request (Pull Request タイトル検証)
 
 - **目的**: Pull Request のタイトルが [Conventional Commits](https://www.conventionalcommits.org/) の形式になっているかをチェックし、コミット履歴の形式を揃えます（`AGENTS.md` 11 章）。
-- **設定ファイル**: `.github/workflows/semantic-pull-request.yml`
-- **特徴**: `amannn/action-semantic-pull-request` を使用して PR タイトルを検証します。公開 OSS リポジトリ向けの Action として無料で利用可能です。
+- **設定ファイル**: `.github/workflows/semantic-pr.yml`（検査の実体は [genzouw/ci-workflows](https://github.com/genzouw/ci-workflows) の reusable workflow `semantic-pr.yml`）
+- **特徴**: `amannn/action-semantic-pull-request` を使用して PR タイトルを検証します。コミットが 1 つだけの PR では、コミットメッセージも検証します。rebase merge ではコミットメッセージがそのまま main に入り、`commitlint.yml` は Renovate と Dependabot の PR を検査しないためです。タイトルを読むだけで書き込みを伴わないため、`pull_request` で起動し、フォークからの PR も検証できます。公開 OSS リポジトリ向けの Action として無料で利用可能です。
 - **事前設定**:
   1. 特に追加の設定は不要です。Pull Request 作成時・編集時に GitHub Actions 上で自動的に実行されます。
 
@@ -326,7 +326,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 ### 32. AI Release Translator (廃止 / 削除済み)
 
 - **状況**: **削除しました。** `.github/workflows/ai-release-translator.yml` は 2026-09 に削除しています。リリースノートの翻訳を GitHub Models の推論 API に依存していたためです。
-- **代替**: ありません。リリースノートは Release Please（46 を参照）が自動生成します。翻訳は行わないため、必要なら日本語で手書きします。
+- **代替**: ありません。リリースノートを自動生成する仕組みもありません（Release Please は撤去済み。46 を参照）。必要なら日本語で手書きします。
 
 ### 33. typos (高速スペルチェッカー)
 
@@ -340,15 +340,16 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 
 - **目的**: プルリクエストがクローズ（マージまたは破棄）された際に、そのプルリクエストに関連づけられた不要な GitHub Actions キャッシュを自動的に削除します。これにより、リポジトリのキャッシュ容量（既定の無償容量10GB。リポジトリや組織の設定で変更可能）の圧迫やメインブランチのキャッシュの意図せぬ eviction を防ぎます。
 - **設定ファイル**: `.github/workflows/cleanup-caches.yml`
-- **特徴**: `pull_request_target` イベントの `closed` をトリガーとして動作し、GitHub CLI (`gh cache delete`) を使用してキャッシュを削除します。外部の有料 LLM API キーなどを必要とせず、完全無料で動作します。認証には組み込みの `GITHUB_TOKEN` を使用します。
+- **特徴**: `pull_request` イベントの `closed` をトリガーとして動作し、GitHub CLI (`gh cache delete`) を使用してキャッシュを削除します。対象は同一リポジトリのブランチからの PR だけです。フォークからの PR では `GITHUB_TOKEN` が読み取り専用になりキャッシュを削除できないため、そのキャッシュは GitHub の自動削除（7 日間未使用または容量超過）に任せます。マージコンフリクトが残ったまま閉じた PR のキャッシュも、同じく自動削除に任せます。`pull_request` のワークフローは、コンフリクトのある PR では起動しないためです（[Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)）。外部の有料 LLM API キーなどを必要とせず、完全無料で動作します。認証には組み込みの `GITHUB_TOKEN` を使用します。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
 ### 35. 初回コントリビュータへの自動挨拶
 
-- **目的**: はじめて Issue や Pull Request を作成したコントリビュータに対して、感謝のメッセージ（日本語）を自動的に投稿します。コミュニティへの参加を歓迎し、円滑なコミュニケーションを促進します。
+- **目的**: はじめて Issue を作成したコントリビュータに対して、感謝のメッセージ（日本語）を自動的に投稿します。コミュニティへの参加を歓迎し、円滑なコミュニケーションを促進します。
 - **設定ファイル**: `.github/workflows/first-interaction.yml`
-- **特徴**: 当初は GitHub 公式の [`actions/first-interaction`](https://github.com/actions/first-interaction) の利用を検討しました。しかし固定 SHA 時点の実装には、`with:` 入力キーの区切り文字の不一致により常に失敗する不具合がありました。加えて、PR の初回判定が投稿者を区別しない未修正の上流バグ（[actions/first-interaction#402](https://github.com/actions/first-interaction/pull/402)）もありました。そのため採用を見送り、GitHub CLI ([`gh api`](https://cli.github.com/manual/gh_api) / [`gh issue comment`](https://cli.github.com/manual/gh_issue_comment) / [`gh pr comment`](https://cli.github.com/manual/gh_pr_comment)) で投稿者ごとの Issue/PR 件数を数える最小実装に置き換えています。組み込みの `GITHUB_TOKEN` のみを使用し、外部サービスや API キーに依存しません。そのため [GitHub Actions の料金プラン](https://docs.github.com/en/billing/concepts/product-billing/github-actions)上、公開 OSS リポジトリで完全に無料で利用可能です。
+- **特徴**: 当初は GitHub 公式の [`actions/first-interaction`](https://github.com/actions/first-interaction) の利用を検討しました。しかし固定 SHA 時点の実装には、`with:` 入力キーの区切り文字の不一致により常に失敗する不具合がありました。そのため採用を見送り、GitHub CLI ([`gh api`](https://cli.github.com/manual/gh_api) / [`gh issue comment`](https://cli.github.com/manual/gh_issue_comment)) で投稿者ごとの Issue 件数を数える最小実装に置き換えています。組み込みの `GITHUB_TOKEN` のみを使用し、外部サービスや API キーに依存しません。そのため [GitHub Actions の料金プラン](https://docs.github.com/en/billing/concepts/product-billing/github-actions)上、公開 OSS リポジトリで完全に無料で利用可能です。
+- **注意**: はじめての Pull Request への挨拶は 2026-12 に廃止しました（#493）。外部の投稿者の Pull Request はフォークから来ますが、`pull_request` ではフォークの Pull Request にコメントを投稿できません。`pull_request_target` は、公開リポジトリでは GitHub の既定のポリシーにより禁止されています。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
@@ -422,7 +423,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
   1. 修正版があれば、依存を更新します。Renovate の PR を待たずに更新して構いません。
   2. 間接依存で、直接依存の更新を待てない場合は、`package.json` の `overrides` で修正版へ固定します。
   3. 修正版が無い場合に限り、影響を評価したうえで `osv-scanner.toml` の `[[IgnoredVulns]]` で除外します。除外は、その lockfile と同じディレクトリの `osv-scanner.toml` に書き、他の lockfile へ効かないようにします。
-- **`overrides` を外す条件**: `.github/markdownlint/package.json` の `katex`（`^0.18.2`）と `smol-toml` は、親パッケージの宣言範囲の外へ出す固定です。親が修正版を含む範囲を宣言したら、`overrides` を削除します。`katex` は `micromark-extension-math` が `^0.18.2` 以上を宣言した時点、`smol-toml` は `markdownlint-cli2` が修正版を含む範囲を宣言した時点が目安です。`katex` は `^` 指定のため、0.18 系の patch 修正は `lockFileMaintenance` で取り込まれます。0.19 以降へは自動で上がらないので、必要なら手動で更新します。`markdown-it` は `markdownlint-cli2` 経由の間接依存で、15.0.3 に固定しています（CVE-2026-111759 ほか）。`markdownlint-cli2` が 15.0.3 以上を含む範囲を宣言したら、`overrides` を削除します。`re2js` は `markdownlint` 経由の間接依存で、2.8.7 に固定しています（CVE-2026-116795 / GHSA-gg6h-894w-4m9c）。`markdownlint` が 2.8.7 以上を含む範囲を宣言したら、`overrides` を削除します。
+- **`overrides` を外す条件**: `.github/markdownlint/package.json` の `katex`（`^0.18.2`）と `smol-toml` は、親パッケージの宣言範囲の外へ出す固定です。親が修正版を含む範囲を宣言したら、`overrides` を削除します。`katex` は `micromark-extension-math` が `^0.18.2` 以上を宣言した時点、`smol-toml` は `markdownlint-cli2` が修正版を含む範囲を宣言した時点が目安です。`katex` は `^` 指定のため、0.18 系の patch 修正は `lockFileMaintenance` で取り込まれます。0.19 以降へは自動で上がらないので、必要なら手動で更新します。`markdown-it` は `markdownlint-cli2` 経由の間接依存で、15.0.3 に固定しています（CVE-2026-111759 ほか）。`markdownlint-cli2` が 15.0.3 以上を含む範囲を宣言したら、`overrides` を削除します。`re2js` は `markdownlint` 経由の間接依存で、2.8.7 に固定しています（CVE-2026-116795 / GHSA-gg6h-894w-4m9c）。`markdownlint` が 2.8.7 以上を含む範囲を宣言したら、`overrides` を削除します。`.github/textlint/package.json` の `glob` は `textlint` 経由の間接依存で、14.0.9 に固定しています（GHSA-c6wh-w8c3-cv3g / GHSA-qxr8-q827-836c）。修正版は 14.0.6 以上で、13 系には出ていません。`textlint` は `^13.0.7` を宣言しているため、宣言範囲の外へ出す固定です。`glob` だけが依存する `minimatch` も、この固定で修正版の 11 系（GHSA-c859-jr93-m5j4 / GHSA-g3hv-75wg-m249 の修正を含む 11.0.8 以上）になります。`textlint` が 14.0.6 以上を含む範囲を宣言したら、`overrides` を削除します。
 - **除外のルール**（`.github/scripts/check-osv-ignores.sh` が CI で検査します）:
   - `reason` は必須です。依存経路、修正版が無いと確認した日付、本リポジトリで悪用されたときの影響を書きます。
   - `ignoreUntil` は必須で、183 日以内の日付にします。期限の無い除外は、修正版が出たあとも検知を止め続けるため禁止です。
@@ -451,7 +452,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 
 - **目的**: 新しく作成された Pull Request のタイトルと本文を、ローカル LLM を用いて日本語に自動翻訳し、コメントとして投稿します。
 - **設定ファイル**: `.github/workflows/ai-pr-translator.yml`
-- **特徴**: GitHub-hosted runner 上で直接 [Ollama](https://ollama.com/) を起動し、軽量モデル (`qwen2.5:0.5b`) を利用して推論します。外部の LLM プロバイダの API に依存せず、API キー（Secrets）も必要としないため、公開リポジトリで完全に無料で動作します。フォークからの PR にも対応するため、`pull_request_target` をトリガーとして使用しています。
+- **特徴**: GitHub-hosted runner 上で直接 [Ollama](https://ollama.com/) を起動し、軽量モデル (`qwen2.5:0.5b`) を利用して推論します。外部の LLM プロバイダの API に依存せず、API キー（Secrets）も必要としないため、公開リポジトリで完全に無料で動作します。`pull_request` で起動し、同一リポジトリのブランチからの PR だけを翻訳します。フォークからの PR では `GITHUB_TOKEN` が読み取り専用になり、コメントを投稿できないためです。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
@@ -463,15 +464,12 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
-### 46. Release Please (リリースとCHANGELOG生成の自動化)
+### 46. Release Please (GITHUB_TOKEN 構成。廃止 / 撤去済み)
 
-- **目的**: Conventional Commits (コミットメッセージの規約) に基づいて、新しいバージョン番号の決定、CHANGELOG の生成、リリース PR の作成、およびマージ時の GitHub Release の作成を完全に自動化します。
-- **設定ファイル**: `.github/workflows/release-please.yml`
-- **特徴**: Google がオープンソース (Apache-2.0) で提供している `googleapis/release-please-action` を利用します。リポジトリの履歴を解析し、セマンティックバージョニングに則ったタグとリリースノートを自動生成します。外部の SaaS や有料機能、API キーへの依存がなく、GitHub Actions の組み込み `GITHUB_TOKEN` ( `contents: write`, `pull-requests: write` 権限 ) のみを使用するため、公開リポジトリで完全に無料で動作します。
-- **事前設定**:
-  1. **必須**: リポジトリの Settings > Actions > General > Workflow permissions で "Allow GitHub Actions to create and approve pull requests" を有効にします。設定後は `gh api repos/genzouw/trim-text/actions/permissions/workflow` の `can_approve_pull_request_reviews` が `true` になることを確認します。無効のままでは、リリース PR の作成が `GitHub Actions is not permitted to create or approve pull requests` で失敗します。ジョブ自体が失敗するため、設定漏れは Actions の実行結果で気づけます。
-  2. `main` ブランチへの Push 時に GitHub Actions 上で自動実行され、リリース PR を作成します。リリース PR をマージすると、タグ付けと GitHub Release の公開が自動で行われます。
-- **トークン方式の方針**: 組み込みの `GITHUB_TOKEN` を使います。PAT や GitHub App トークンは Secret の登録が必要で、過去に Secret 未登録で 154 回失敗した経緯（前述の 9）があるため採用しません。
-- **運用上の注意**: `GITHUB_TOKEN` で作成した PR は、他のワークフローを起動しません。`main` のブランチ保護には必須ステータスチェックがあるため、リリース PR のチェックは待ち状態のままになります。次のいずれかで対応します。
-  - リリース PR のブランチ（`release-please--branches--main`）へ、人が空コミットを push してチェックを再実行する（人の push はワークフローを起動します）。
-  - 管理者権限（`enforce_admins` は無効）でマージする。
+- **状況**: **撤去しました。** `.github/workflows/release-please.yml` は 2026-12 に削除しています。2026-11 に #397 で、`googleapis/release-please-action` を `GITHUB_TOKEN` で動かす構成として再導入していました。
+- **撤去の理由**: 一度も成功していませんでした。再導入から 2026-12-13 までの 88 回の実行は、すべて失敗しています（#492）。原因は、リポジトリ設定 "Allow GitHub Actions to create and approve pull requests" が無効のままだったことです。リリース PR の作成が、`GitHub Actions is not permitted to create or approve pull requests` で拒否されていました。この設定（`can_approve_pull_request_reviews`）は genzouw.com の Terraform が `actions_can_approve_pull_request_reviews` で管理しており、本リポジトリの変更だけでは有効にできません。失敗する前の段階で、毎回 `contents: write` の権限で `release-please--branches--main` ブランチへコミットしていました。リリースの公開先も無く、GitHub Release は 1 件も作られていません。
+- **再導入の条件**: 次の 3 点を満たしてください。
+  1. `release-type` を本リポジトリの構成（bash スクリプトと Dockerfile）に合うもの（`simple` など）にする。
+  2. リリース PR を作成できるトークンを用意し、ワークフローを追加する PR をマージする前に有効であることを確かめる。`GITHUB_TOKEN` を使う場合は、genzouw.com の Terraform で `actions_can_approve_pull_request_reviews = true` を適用します。`gh api repos/genzouw/trim-text/actions/permissions/workflow` の `can_approve_pull_request_reviews` が `true` になったことを確かめてから、マージします。GitHub App を使う場合は、Secret の登録を確認したうえで、スタブの `allowed_secrets` と 40 章の表へ名前を追記します（9 を参照）。
+  3. リリース PR の必須チェックの扱いを決める。`GITHUB_TOKEN` で作成した PR は、他のワークフローを起動しません。`main` のブランチ保護には必須ステータスチェックがあるため、リリース PR のチェックは待ち状態のままになります。リリース PR のブランチへ人が空コミットを push するか、管理者権限（`enforce_admins` は無効）でマージする必要があります。
+- **代替**: ありません。タグと GitHub Release は作成していません（最後のタグは 2020-02 の `v1.0.3`）。
