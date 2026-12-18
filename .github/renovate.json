@@ -58,6 +58,24 @@
 			],
 			"depNameTemplate": "hadolint/hadolint",
 			"datasourceTemplate": "github-releases"
+		},
+		{
+			"description": [
+				"security.yml の trivy-fs ジョブと docker-build.yml の TRIVY_VERSION は、版を env に直書きしている。Renovate の github-actions manager は env を読まないため、ここで抽出する (#529)。",
+				"値には先頭の v が無いが、リリースのタグは v0.77.0 の形なので、extractVersion で v を外して比較する。",
+				".github/actions/setup-trivy はリリースの checksums.txt から SHA256 を取って検証するため、版と一緒に書き換える SHA256 は無い。"
+			],
+			"customType": "regex",
+			"managerFilePatterns": [
+				"/^\\.github/workflows/security\\.yml$/",
+				"/^\\.github/workflows/docker-build\\.yml$/"
+			],
+			"matchStrings": [
+				"TRIVY_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"
+			],
+			"depNameTemplate": "aquasecurity/trivy",
+			"datasourceTemplate": "github-releases",
+			"extractVersionTemplate": "^v(?<version>.+)$"
 		}
 	],
 	"packageRules": [
@@ -121,9 +139,11 @@
 				"フックは開発者のローカルでだけ動き、CI は .pre-commit-config.yaml を実行しない。",
 				"そのため CI が通っても、更新後のフックが動くことの確認にはならない。",
 				"手動マージ待ちの PR がフックの数だけ並ぶと prConcurrentLimit の枠を埋め、自動マージされるほかの更新の PR が作られなくなる。",
-				"そのため pre-commit の更新は 1 つの PR にまとめる。matchManagers で絞っているので、自動マージされる npm 側の更新とは混ざらない。major は separateMajorMinor の既定で別の PR になる。"
+				"そのため pre-commit の更新は 1 つの PR にまとめる。matchManagers で絞っているので、自動マージされる npm 側の更新とは混ざらない。major は separateMajorMinor の既定で別の PR になる。",
+				"custom.regex は他の customManagers (Trivy の版など、ワークフローの env を読むもの) も含むため、matchFileNames で .pre-commit-config.yaml の依存に絞る。Trivy の更新を pre-commit hooks の PR に混ぜず、自動マージの対象に残すため。"
 			],
 			"matchManagers": ["pre-commit", "custom.regex"],
+			"matchFileNames": [".pre-commit-config.yaml"],
 			"groupName": "pre-commit hooks",
 			"automerge": false
 		},

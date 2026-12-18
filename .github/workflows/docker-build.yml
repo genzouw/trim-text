@@ -45,7 +45,7 @@ jobs:
       digest: ${{ steps.record-digest.outputs.digest }}
       publish-image: ${{ env.PUBLISH_IMAGE }}
     env:
-      TRIVY_VERSION: 0.70.0
+      TRIVY_VERSION: 0.77.0
       # Dockle のバージョンは再現性確保のため固定する。
       DOCKLE_VERSION: 0.4.15
       # Dockle v0.4.15 Linux-64bit の公式 SHA256
