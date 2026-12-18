@@ -58,6 +58,22 @@
 			],
 			"depNameTemplate": "hadolint/hadolint",
 			"datasourceTemplate": "github-releases"
+		},
+		{
+			"description": [
+				"security.yml の trivy-fs ジョブと docker-build.yml の TRIVY_VERSION は、版を env に直書きしている。Renovate の github-actions manager は env を読まないため、ここで抽出する (#529)。",
+				"値には先頭の v が無いが、リリースのタグは v0.77.0 の形なので、extractVersion で v を外して比較する。",
+				".github/actions/setup-trivy はリリースの checksums.txt から SHA256 を取って検証するため、版と一緒に書き換える SHA256 は無い。"
+			],
+			"customType": "regex",
+			"managerFilePatterns": [
+				"/^\\.github/workflows/security\\.yml$/",
+				"/^\\.github/workflows/docker-build\\.yml$/"
+			],
+			"matchStrings": ["TRIVY_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"],
+			"depNameTemplate": "aquasecurity/trivy",
+			"datasourceTemplate": "github-releases",
+			"extractVersionTemplate": "^v(?<version>.+)$"
 		}
 	],
 	"packageRules": [
@@ -121,15 +137,27 @@
 				"フックは開発者のローカルでだけ動き、CI は .pre-commit-config.yaml を実行しない。",
 				"そのため CI が通っても、更新後のフックが動くことの確認にはならない。",
 				"手動マージ待ちの PR がフックの数だけ並ぶと prConcurrentLimit の枠を埋め、自動マージされるほかの更新の PR が作られなくなる。",
-				"そのため pre-commit の更新は 1 つの PR にまとめる。matchManagers で絞っているので、自動マージされる npm 側の更新とは混ざらない。major は separateMajorMinor の既定で別の PR になる。"
+				"そのため pre-commit の更新は 1 つの PR にまとめる。matchManagers で絞っているので、自動マージされる npm 側の更新とは混ざらない。major は separateMajorMinor の既定で別の PR になる。",
+				"custom.regex は他の customManagers (Trivy の版など、ワークフローの env を読むもの) も含むため、matchFileNames で .pre-commit-config.yaml の依存に絞る。Trivy の更新を pre-commit hooks の PR に混ぜないため。"
 			],
 			"matchManagers": ["pre-commit", "custom.regex"],
+			"matchFileNames": [".pre-commit-config.yaml"],
 			"groupName": "pre-commit hooks",
 			"automerge": false
 		},
 		{
 			"description": [
-				"CI 側の版が手動固定のフック。CI の版は lint.yml / security.yml の *_VERSION と *_SHA256、yamllint は .github/yamllint/requirements.txt にあり、Renovate は更新できない。",
+				"Trivy (security.yml と docker-build.yml の TRIVY_VERSION) は自動マージしない。自動マージの規則より後ろに置いて上書きする。",
+				"新しい版を実際に使う trivy-fs ジョブと Docker Build は main の必須チェックに含まれないため、自動マージはその成否を待たない。",
+				".github/actions/setup-trivy は checksum を同じリリースから取るので、リリース自体の改ざんは検出できない (2026 年 3 月に Trivy で供給網侵害があった: GHSA-69fq-xp46-6x23)。",
+				"そのため、上の 2 ジョブの成功とリリースの内容を人が確認してからマージする。"
+			],
+			"matchPackageNames": ["aquasecurity/trivy"],
+			"automerge": false
+		},
+		{
+			"description": [
+				"CI 側の版が手動固定のフック。CI の版は lint.yml の *_VERSION と *_SHA256、yamllint は .github/yamllint/requirements.txt にあり、Renovate は更新できない。",
 				"hadolint / gitleaks は、hadolint.yml / gitleaks.yml が呼ぶ genzouw/ci-workflows の reusable workflow の中でも版が固定されている。別リポジトリなので、このリポジトリの PR だけでは揃わない。shellcheck も reusable workflow を呼ぶが、版は shellcheck.yml の with (shellcheck_version / shellcheck_sha256) で指定している。",
 				"フックだけを上げると、いま CI と一致している gitleaks / hadolint / typos の版がずれる。更新 PR をそのままマージしないよう、手順を PR 本文に出す。",
 				"対象から外す (enabled: false) 方法は採らない。外すと更新の通知が無くなるため。"
@@ -146,7 +174,7 @@
 				"koalaman/shellcheck-precommit"
 			],
 			"prBodyNotes": [
-				":warning: この PR は、CI 側の版が手動固定のフック (gitleaks / hadolint / typos / actionlint / biome / yamllint / shfmt / shellcheck) を含みます。マージ前に、同じブランチで CI 側も同じ版へ上げてください。対象は `.github/workflows/lint.yml` と `.github/workflows/security.yml` の `*_VERSION` / `*_SHA256`、yamllint は `.github/yamllint/requirements.txt` (`pip-compile --generate-hashes`) です。shellcheck は `.github/workflows/shellcheck.yml` の `shellcheck_version` / `shellcheck_sha256` も上げてください。hadolint / gitleaks は `genzouw/ci-workflows` の reusable workflow (`.github/workflows/hadolint.yml` / `gitleaks.yml` から呼び出し) の中でも版が固定されています。別リポジトリのためこのブランチでは上げられません。ci-workflows 側の版も確認し、古ければ先にそちらを上げてください。"
+				":warning: この PR は、CI 側の版が手動固定のフック (gitleaks / hadolint / typos / actionlint / biome / yamllint / shfmt / shellcheck) を含みます。マージ前に、同じブランチで CI 側も同じ版へ上げてください。対象は `.github/workflows/lint.yml` の `*_VERSION` / `*_SHA256`、yamllint は `.github/yamllint/requirements.txt` (`pip-compile --generate-hashes`) です。shellcheck は `.github/workflows/shellcheck.yml` の `shellcheck_version` / `shellcheck_sha256` も上げてください。hadolint / gitleaks は `genzouw/ci-workflows` の reusable workflow (`.github/workflows/hadolint.yml` / `gitleaks.yml` から呼び出し) の中でも版が固定されています。別リポジトリのためこのブランチでは上げられません。ci-workflows 側の版も確認し、古ければ先にそちらを上げてください。"
 			]
 		},
 		{
