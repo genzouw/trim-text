@@ -33,15 +33,15 @@ GitHub Models の推論 API は 2026年7月30日付けで完全に retired（廃
 
 そのため LLM 推論を前提とした自前ワークフローからは撤退し、責務を次のとおり再配置しました（#157 / #159）。
 
-| ワークフロー                                                                     | 撤去後の扱い                                                                      |
-| :------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------- |
-| `ai-issue-summarizer.yml`                                                        | 削除しました。`/summarize` コマンドは廃止します                                   |
-| `ai-issue-responder.yml`                                                         | 削除しました。初回コントリビュータへの応答は `first-interaction.yml` が担当します |
-| `ai-release-translator.yml`                                                      | 削除しました。翻訳は各自の翻訳ツールで代替します                                  |
-| `ai-issue-translator.yml` / `ai-pr-translator.yml`                               | Ollama 構成で再導入しました（43・44 を参照）                                      |
-| `ai-ci-failure-explainer.yml`                                                    | 削除しました。CI ログと reviewdog のインラインコメントで代替します                |
-| `issue-labeller.yml`                                                             | 削除しました。Issue のラベルは手動で付与します                                    |
-| `pr-policy-checker.yml`                                                          | LLM 推論を使わない決定的な実装へ置き換えました（後述の 23 を参照）                |
+| ワークフロー                                       | 撤去後の扱い                                                                      |
+| :------------------------------------------------- | :-------------------------------------------------------------------------------- |
+| `ai-issue-summarizer.yml`                          | 削除しました。`/summarize` コマンドは廃止します                                   |
+| `ai-issue-responder.yml`                           | 削除しました。初回コントリビュータへの応答は `first-interaction.yml` が担当します |
+| `ai-release-translator.yml`                        | 削除しました。翻訳は各自の翻訳ツールで代替します                                  |
+| `ai-issue-translator.yml` / `ai-pr-translator.yml` | Ollama 構成で再導入しました（43・44 を参照）                                      |
+| `ai-ci-failure-explainer.yml`                      | 削除しました。CI ログと reviewdog のインラインコメントで代替します                |
+| `issue-labeller.yml`                               | 削除しました。Issue のラベルは手動で付与します                                    |
+| `pr-policy-checker.yml`                            | LLM 推論を使わない決定的な実装へ置き換えました（後述の 23 を参照）                |
 
 AI によるコードレビューは、GitHub App として稼働している CodeRabbit が担当します。
 
@@ -423,7 +423,15 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
   1. 修正版があれば、依存を更新します。Renovate の PR を待たずに更新して構いません。
   2. 間接依存で、直接依存の更新を待てない場合は、`package.json` の `overrides` で修正版へ固定します。
   3. 修正版が無い場合に限り、影響を評価したうえで `osv-scanner.toml` の `[[IgnoredVulns]]` で除外します。除外は、その lockfile と同じディレクトリの `osv-scanner.toml` に書き、他の lockfile へ効かないようにします。
-- **`overrides` を外す条件**: `.github/markdownlint/package.json` の `overrides` は、親パッケージの宣言範囲の外へ出す固定です。固定版は `package.json` が唯一の正で、この文書には版を書きません（Renovate が `overrides` を更新しても文書がずれないようにするためです）。削除の条件は、親パッケージが `overrides` に書かれた現在の版以上を含む範囲を宣言したことです。親の宣言が `package.json` の版より古い版を含むだけの状態で削除すると、修正の入っていない旧版に戻るため、削除しません。対象は次のとおりです。`katex` は `micromark-extension-math` 経由、`markdown-it` は `markdownlint-cli2` 経由（CVE-2026-111759 ほか）、`re2js` は `markdownlint` 経由（CVE-2026-116795 / GHSA-gg6h-894w-4m9c）の間接依存で、`smol-toml` は `markdownlint-cli2` 経由です。`katex` は `^` 指定のため、同じ minor の patch 修正は `lockFileMaintenance` で取り込まれます。次の minor へは自動で上がらないので、必要なら手動で更新します。`.github/textlint/package.json` の `glob` は `textlint` 経由の間接依存で、14.0.9 に固定しています（GHSA-c6wh-w8c3-cv3g / GHSA-qxr8-q827-836c）。修正版は 14.0.6 以上で、13 系には出ていません。`textlint` は `^13.0.7` を宣言しているため、宣言範囲の外へ出す固定です。`glob` だけが依存する `minimatch` も、この固定で修正版の 11 系（GHSA-c859-jr93-m5j4 / GHSA-g3hv-75wg-m249 の修正を含む 11.0.8 以上）になります。`textlint` が 14.0.6 以上を含む範囲を宣言したら、`overrides` を削除します。
+- **`overrides` を外す条件**: `.github/markdownlint/package.json` の `overrides` は、親パッケージの宣言範囲の外へ出す固定です。
+  - 固定版は `package.json` が唯一の正で、この文書には版を書きません（Renovate が `overrides` を更新しても文書がずれないようにするためです）。
+  - 削除の条件は、親パッケージが `overrides` に書かれた現在の版以上を含む範囲を宣言したことです。親の宣言が `package.json` の版より古い版を含むだけの状態で削除すると、修正の入っていない旧版に戻るため、削除しません。
+  - 対象は次の間接依存です。
+    - `katex`: `micromark-extension-math` 経由です。`^` 指定のため、同じ minor の patch 修正は `lockFileMaintenance` で取り込まれます。次の minor へは自動で上がらないので、必要なら手動で更新します。
+    - `markdown-it`: `markdownlint-cli2` 経由です（CVE-2026-111759 ほか）。
+    - `re2js`: `markdownlint` 経由です（CVE-2026-116795 / GHSA-gg6h-894w-4m9c）。
+    - `smol-toml`: `markdownlint-cli2` 経由です。
+  - `.github/textlint/package.json` の `glob` は `textlint` 経由の間接依存で、14.0.9 に固定しています（GHSA-c6wh-w8c3-cv3g / GHSA-qxr8-q827-836c）。修正版は 14.0.6 以上で、13 系には出ていません。`textlint` は `^13.0.7` を宣言しているため、宣言範囲の外へ出す固定です。`glob` だけが依存する `minimatch` も、この固定で修正版の 11 系（GHSA-c859-jr93-m5j4 / GHSA-g3hv-75wg-m249 の修正を含む 11.0.8 以上）になります。`textlint` が 14.0.6 以上を含む範囲を宣言したら、`overrides` を削除します。
 - **除外のルール**（`.github/scripts/check-osv-ignores.sh` が CI で検査します）:
   - `reason` は必須です。依存経路、修正版が無いと確認した日付、本リポジトリで悪用されたときの影響を書きます。
   - `ignoreUntil` は必須で、183 日以内の日付にします。期限の無い除外は、修正版が出たあとも検知を止め続けるため禁止です。
