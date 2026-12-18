@@ -21,7 +21,7 @@ permissions:
 jobs:
   free-policy:
     # enforce は既定の true。AGENTS.md のコスト方針に反する設定を検出した PR は job が失敗する。
-    uses: genzouw/ci-workflows/.github/workflows/free-policy.yml@5b020416c06f96b9bc18b231cc7439a8182d479c # v1.6.3
+    uses: genzouw/ci-workflows/.github/workflows/free-policy.yml@3274bde214f5a805d4ccca2612b20c8b7358cbde # v4.0.0
     with:
       # GitHub 自身の資格情報だけを許可する (課金 API には繋がらない)。
       # 有料 SaaS の鍵はここへ足さない (#271)。
