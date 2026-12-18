@@ -455,7 +455,7 @@ jobs:
       # Issue を作れなかった場合は、このジョブが失敗して実行一覧に残る。
       - name: Create or update failure issue
         env:
-          ISSUE_TITLE: "ci: Docker Build が main で失敗しています（latest のイメージが更新されていません）"
+          ISSUE_TITLE: "ci: Docker Build が main で失敗しています（latest のイメージが古い可能性があります）"
         run: |
           set -euo pipefail
           # failure が無く cancelled だけのときは、main が先へ進んでいれば後続の push の実行に任せる。
@@ -475,7 +475,7 @@ jobs:
             "- 実行: ${RUN_URL}" \
             "- 起動したユーザー: ${GITHUB_ACTOR}" \
             "" \
-            "publish が成功するまで、\`ghcr.io/genzouw/trim-text:latest\` は最後に成功した公開のままです。")
+            "\`ghcr.io/genzouw/trim-text:latest\` が古い可能性があります。公開後の確認だけが失敗した場合は、更新済みのことがあります。")
           existing=$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open \
             --author "github-actions[bot]" --limit 100 --json number,title \
             | jq -r --arg t "${ISSUE_TITLE}" '.[] | select(.title == $t) | .number' | head -n 1)
