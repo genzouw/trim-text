@@ -423,7 +423,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
   1. 修正版があれば、依存を更新します。Renovate の PR を待たずに更新して構いません。
   2. 間接依存で、直接依存の更新を待てない場合は、`package.json` の `overrides` で修正版へ固定します。
   3. 修正版が無い場合に限り、影響を評価したうえで `osv-scanner.toml` の `[[IgnoredVulns]]` で除外します。除外は、その lockfile と同じディレクトリの `osv-scanner.toml` に書き、他の lockfile へ効かないようにします。
-- **`overrides` を外す条件**: `.github/markdownlint/package.json` の `overrides` は、親パッケージの宣言範囲の外へ出す固定です。
+- **`overrides` を外す条件**: `.github/markdownlint/package.json` の `overrides` は、親パッケージの更新を待たずに修正版を取り込むための固定です。
   - 固定版は `package.json` が唯一の正で、この文書には版を書きません（Renovate が `overrides` を更新しても文書がずれないようにするためです）。
   - 削除の条件は、親パッケージが `overrides` に書かれた現在の版以上を含む範囲を宣言したことです。親の宣言が `package.json` の版より古い版を含むだけの状態で削除すると、修正の入っていない旧版に戻るため、削除しません。
   - 対象は次の間接依存です。
