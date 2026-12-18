@@ -424,14 +424,14 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
   2. 間接依存で、直接依存の更新を待てない場合は、`package.json` の `overrides` で修正版へ固定します。
   3. 修正版が無い場合に限り、影響を評価したうえで `osv-scanner.toml` の `[[IgnoredVulns]]` で除外します。除外は、その lockfile と同じディレクトリの `osv-scanner.toml` に書き、他の lockfile へ効かないようにします。
 - **`overrides` を外す条件**: `.github/markdownlint/package.json` の `overrides` は、親パッケージの更新を待たずに修正版を取り込むための固定です。
-  - 固定版は `package.json` が唯一の正で、この文書には版を書きません（Renovate が `overrides` を更新しても文書がずれないようにするためです）。
+  - `markdownlint` 側の固定版は `package.json` が唯一の正で、ここには版を書きません（Renovate が `overrides` を更新しても文書がずれないようにするためです）。
   - 削除の条件は、`package-lock.json` に入る版の親パッケージが、`overrides` に書かれた現在の版以上を含む範囲を宣言したことです。親の宣言が `package.json` の版より古い版を含むだけの状態で削除すると、修正の入っていない旧版に戻るため、削除しません。
   - 対象は次の間接依存です。
     - `katex`: `micromark-extension-math` 経由です。`^` 指定のため、同じ minor の patch 修正は `lockFileMaintenance` で取り込まれます。次の minor へは自動で上がらないので、必要なら手動で更新します。
     - `markdown-it`: `markdownlint-cli2` 経由です（CVE-2026-111759 ほか）。
     - `re2js`: `markdownlint` 経由です（CVE-2026-116795 / GHSA-gg6h-894w-4m9c）。
     - `smol-toml`: `markdownlint-cli2` 経由です。
-  - `.github/textlint/package.json` の `glob` は `textlint` 経由の間接依存で、14.0.9 に固定しています（GHSA-c6wh-w8c3-cv3g / GHSA-qxr8-q827-836c）。修正版は 14.0.6 以上で、13 系には出ていません。`textlint` は `^13.0.7` を宣言しているため、宣言範囲の外へ出す固定です。`glob` だけが依存する `minimatch` も、この固定で修正版の 11 系（GHSA-c859-jr93-m5j4 / GHSA-g3hv-75wg-m249 の修正を含む 11.0.8 以上）になります。`textlint` が 14.0.6 以上を含む範囲を宣言したら、`overrides` を削除します。
+- **`glob` の `overrides`**: `.github/textlint/package.json` の `glob` は `textlint` 経由の間接依存で、14.0.9 に固定しています（GHSA-c6wh-w8c3-cv3g / GHSA-qxr8-q827-836c）。修正版は 14.0.6 以上で、13 系には出ていません。`textlint` は `^13.0.7` を宣言しているため、宣言範囲の外へ出す固定です。`glob` だけが依存する `minimatch` も、この固定で修正版の 11 系（GHSA-c859-jr93-m5j4 / GHSA-g3hv-75wg-m249 の修正を含む 11.0.8 以上）になります。`textlint` が 14.0.6 以上を含む範囲を宣言したら、`overrides` を削除します。
 - **除外のルール**（`.github/scripts/check-osv-ignores.sh` が CI で検査します）:
   - `reason` は必須です。依存経路、修正版が無いと確認した日付、本リポジトリで悪用されたときの影響を書きます。
   - `ignoreUntil` は必須で、183 日以内の日付にします。期限の無い除外は、修正版が出たあとも検知を止め続けるため禁止です。
