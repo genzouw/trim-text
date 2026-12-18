@@ -468,7 +468,7 @@ jobs:
             "" \
             "publish が成功するまで、\`ghcr.io/genzouw/trim-text:latest\` は最後に成功した公開のままです。")
           existing=$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open \
-            --author "app/github-actions" --limit 100 --json number,title \
+            --author "github-actions[bot]" --limit 100 --json number,title \
             | jq -r --arg t "${ISSUE_TITLE}" '.[] | select(.title == $t) | .number' | head -n 1)
           if [ -n "${existing}" ]; then
             gh issue comment "${existing}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
