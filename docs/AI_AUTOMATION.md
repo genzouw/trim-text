@@ -425,7 +425,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
   3. 修正版が無い場合に限り、影響を評価したうえで `osv-scanner.toml` の `[[IgnoredVulns]]` で除外します。除外は、その lockfile と同じディレクトリの `osv-scanner.toml` に書き、他の lockfile へ効かないようにします。
 - **`overrides` を外す条件**: `.github/markdownlint/package.json` の `overrides` は、親パッケージの更新を待たずに修正版を取り込むための固定です。
   - 固定版は `package.json` が唯一の正で、この文書には版を書きません（Renovate が `overrides` を更新しても文書がずれないようにするためです）。
-  - 削除の条件は、親パッケージが `overrides` に書かれた現在の版以上を含む範囲を宣言したことです。親の宣言が `package.json` の版より古い版を含むだけの状態で削除すると、修正の入っていない旧版に戻るため、削除しません。
+  - 削除の条件は、`package-lock.json` に入る版の親パッケージが、`overrides` に書かれた現在の版以上を含む範囲を宣言したことです。親の宣言が `package.json` の版より古い版を含むだけの状態で削除すると、修正の入っていない旧版に戻るため、削除しません。
   - 対象は次の間接依存です。
     - `katex`: `micromark-extension-math` 経由です。`^` 指定のため、同じ minor の patch 修正は `lockFileMaintenance` で取り込まれます。次の minor へは自動で上がらないので、必要なら手動で更新します。
     - `markdown-it`: `markdownlint-cli2` 経由です（CVE-2026-111759 ほか）。
