@@ -427,7 +427,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
   - `markdownlint` 側の固定版は `package.json` が唯一の正で、ここには版を書きません（Renovate が `overrides` を更新しても文書がずれないようにするためです）。
   - 削除の条件は、`package-lock.json` に入る版の親パッケージが、`overrides` に書かれた現在の版以上を含む範囲を宣言したことです。親の宣言が `package.json` の版より古い版を含むだけの状態で削除すると、修正の入っていない旧版に戻るため、削除しません。
   - 対象は次の間接依存です。
-    - `katex`: `micromark-extension-math` 経由です。`^` 指定のため、同じ minor の patch 修正は `lockFileMaintenance` で取り込まれます。次の minor へは自動で上がらないので、必要なら手動で更新します。
+    - `katex`: `micromark-extension-math` 経由です。`^` 指定のため、同じ minor の patch 修正は `lockFileMaintenance` で取り込まれます。次の minor は、Renovate が `overrides` を更新する PR で取り込みます。
     - `markdown-it`: `markdownlint-cli2` 経由です（CVE-2026-111759 ほか）。
     - `re2js`: `markdownlint` 経由です（CVE-2026-116795 / GHSA-gg6h-894w-4m9c）。
     - `smol-toml`: `markdownlint-cli2` 経由です。
