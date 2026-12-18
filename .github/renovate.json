@@ -70,9 +70,7 @@
 				"/^\\.github/workflows/security\\.yml$/",
 				"/^\\.github/workflows/docker-build\\.yml$/"
 			],
-			"matchStrings": [
-				"TRIVY_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"
-			],
+			"matchStrings": ["TRIVY_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"],
 			"depNameTemplate": "aquasecurity/trivy",
 			"datasourceTemplate": "github-releases",
 			"extractVersionTemplate": "^v(?<version>.+)$"
