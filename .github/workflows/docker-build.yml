@@ -416,11 +416,12 @@ jobs:
           } >>"${GITHUB_STEP_SUMMARY}"
 
   notify-failure:
-    # main への push で build ジョブか publish ジョブが失敗したとき、Issue に記録する。
+    # main への push で build ジョブか publish ジョブが失敗または打ち切りになったとき、Issue に記録する。
     # Actions の失敗通知は実行を起動したユーザーにだけ届き、main への push の多くは renovate[bot] が
     # 起動するため、オーナーが失敗に気づけない。Issue にすれば、起動したのがだれでもオーナーに届く。
     # build が失敗すると publish は動かず latest が古いまま残るため、publish だけでなく build も対象にする。
-    # cancelled（後続の push による取り消し）は失敗ではないため対象外。
+    # タイムアウトやランナーの未割り当ては failure でなく cancelled になりうるため、cancelled でも起動する。
+    # 後続の push による取り消しは、ステップで main の先頭が進んでいることを確かめて除く。
     # env コンテキストは job の if で使えないため、PUBLISH_IMAGE と同じ条件をここにも書く。
     name: record failure as issue
     needs: [build, publish]
@@ -429,7 +430,7 @@ jobs:
       && github.repository == 'genzouw/trim-text'
       && github.event_name == 'push'
       && github.ref == 'refs/heads/main'
-      && contains(needs.*.result, 'failure') }}
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # 同時に 2 つの実行が「未解決の Issue が無い」と判断して、同じ Issue を 2 件作らないようにする。
@@ -457,9 +458,17 @@ jobs:
           ISSUE_TITLE: "ci: Docker Build が main で失敗しています（latest のイメージが更新されていません）"
         run: |
           set -euo pipefail
+          # failure が無く cancelled だけのときは、main が先へ進んでいれば後続の push の実行に任せる。
+          if [[ "${BUILD_RESULT}" != failure && "${PUBLISH_RESULT}" != failure ]]; then
+            main_sha=$(git ls-remote --exit-code "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+            if [ "${main_sha}" != "${GITHUB_SHA}" ]; then
+              echo "main has moved to ${main_sha}; the cancelled run is not recorded"
+              exit 0
+            fi
+          fi
           short_sha="${GITHUB_SHA::7}"
           body=$(printf '%s\n' \
-            "main への push（${short_sha}）の Docker Build が失敗しました。" \
+            "main への push（${short_sha}）の Docker Build が失敗したか、打ち切られました。" \
             "" \
             "- build ジョブ: ${BUILD_RESULT}" \
             "- publish ジョブ: ${PUBLISH_RESULT}" \
