@@ -414,3 +414,75 @@ jobs:
               echo "- \`ghcr.io/${IMAGE_REPOSITORY}:${tag}\`"
             done <"${RUNNER_TEMP}/pushed-tags.txt"
           } >>"${GITHUB_STEP_SUMMARY}"
+
+  notify-failure:
+    # main への push で build ジョブか publish ジョブが失敗または打ち切りになったとき、Issue に記録する。
+    # Actions の失敗通知は実行を起動したユーザーにだけ届き、main への push の多くは renovate[bot] が
+    # 起動するため、オーナーが失敗に気づけない。Issue にすれば、起動したのがだれでもオーナーに届く。
+    # build が失敗すると publish は動かず latest が古いまま残るため、publish だけでなく build も対象にする。
+    # タイムアウトやランナーの未割り当ては failure でなく cancelled になりうるため、cancelled でも起動する。
+    # 後続の push による取り消しは、ステップで main の先頭が進んでいることを確かめて除く。
+    # env コンテキストは job の if で使えないため、PUBLISH_IMAGE と同じ条件をここにも書く。
+    name: record failure as issue
+    needs: [build, publish]
+    if: >-
+      ${{ always()
+      && github.repository == 'genzouw/trim-text'
+      && github.event_name == 'push'
+      && github.ref == 'refs/heads/main'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 同時に 2 つの実行が「未解決の Issue が無い」と判断して、同じ Issue を 2 件作らないようにする。
+    concurrency:
+      group: docker-build-failure-issue
+      cancel-in-progress: false
+    permissions:
+      issues: write # 失敗を記録する Issue の作成とコメントのため
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RESULT: ${{ needs.build.result }}
+      PUBLISH_RESULT: ${{ needs.publish.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # 未解決の同じ Issue があればコメントを足し、無ければ作る。Issue の一覧は検索 API ではなく
+      # 一覧 API で取るため、直前に作った Issue を見落として重複させない。
+      # Issue を作れなかった場合は、このジョブが失敗して実行一覧に残る。
+      - name: Create or update failure issue
+        env:
+          ISSUE_TITLE: "ci: Docker Build が main で失敗しています（latest のイメージが古い可能性があります）"
+        run: |
+          set -euo pipefail
+          # failure が無く cancelled だけのときは、main が先へ進んでいれば後続の push の実行に任せる。
+          if [[ "${BUILD_RESULT}" != failure && "${PUBLISH_RESULT}" != failure ]]; then
+            main_sha=$(git ls-remote --exit-code "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+            if [ "${main_sha}" != "${GITHUB_SHA}" ]; then
+              echo "main has moved to ${main_sha}; the cancelled run is not recorded"
+              exit 0
+            fi
+          fi
+          short_sha="${GITHUB_SHA::7}"
+          body=$(printf '%s\n' \
+            "main への push（${short_sha}）の Docker Build が失敗したか、打ち切られました。" \
+            "" \
+            "- build ジョブ: ${BUILD_RESULT}" \
+            "- publish ジョブ: ${PUBLISH_RESULT}" \
+            "- 実行: ${RUN_URL}" \
+            "- 起動したユーザー: ${GITHUB_ACTOR}" \
+            "" \
+            "\`ghcr.io/genzouw/trim-text:latest\` が古い可能性があります。公開後の確認だけが失敗した場合は、更新済みのことがあります。")
+          existing=$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open \
+            --author "github-actions[bot]" --limit 100 --json number,title \
+            | jq -r --arg t "${ISSUE_TITLE}" '.[] | select(.title == $t) | .number' | head -n 1)
+          if [ -n "${existing}" ]; then
+            gh issue comment "${existing}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
+          else
+            gh issue create --repo "${GITHUB_REPOSITORY}" \
+              --title "${ISSUE_TITLE}" --body "${body}" \
+              --assignee "${GITHUB_REPOSITORY_OWNER}"
+          fi
