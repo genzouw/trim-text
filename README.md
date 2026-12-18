@@ -24,7 +24,7 @@ $ cat >sample.txt <<EOF
 ****5
 EOF
 
-# Remove one line from top, bottom, left and right
+# Remove one line from top and bottom, and one character from left and right of each line
 $ cat sample.txt | docker run -i ghcr.io/genzouw/trim-text -t1 -b1 -l1 -r1
 2**
 *3*
@@ -57,10 +57,10 @@ No installation is required.
 
 You have the following options:
 
-- `-t` : Number of characters to trim from **top**
-- `-b` : Number of characters to trim from **bottom**
-- `-l` : Number of characters to trim from **left**
-- `-r` : Number of characters to trim from **right**
+- `-t` : Number of lines to trim from **top**
+- `-b` : Number of lines to trim from **bottom**
+- `-l` : Number of characters to trim from **left** of each line
+- `-r` : Number of characters to trim from **right** of each line
 
 `-l` and `-r` count UTF-8 characters, not bytes, regardless of the locale.
 A line with no more characters than the sum of `-l` and `-r` becomes an empty line.
