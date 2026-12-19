@@ -42,7 +42,7 @@ jobs:
       # (.github/workflows/gitleaks.yml) と検出ルールがずれたまま気づけない (#252)。
       # SHA は他の ci-workflows 参照と同じく Renovate (github-actions manager) が更新する。
       - name: Setup gitleaks
-        uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@5b020416c06f96b9bc18b231cc7439a8182d479c # v1.6.3
+        uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@63963ae3d9e20161f85ddc1f7c39c125d880556c # v5.0.1
 
       - name: Run gitleaks
         run: |
