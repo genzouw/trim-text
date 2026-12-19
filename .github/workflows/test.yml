@@ -24,6 +24,8 @@ jobs:
     permissions:
       contents: read
     env:
+      # bats-core のバージョンは docker-build.yml の BATS_VERSION / BATS_SHA256 と揃える。
+      # 版を上げるときは両方のファイルを更新すること。
       BATS_VERSION: 1.11.0
       # bats-core v1.11.0 tar.gz の公式 SHA256
       BATS_SHA256: aeff09fdc8b0c88b3087c99de00cf549356d7a2f6a69e3fcec5e0e861d2f9063
