@@ -60,6 +60,11 @@ jobs:
       # Dive v0.13.1 linux_amd64.tar.gz の公式 SHA256
       # https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_checksums.txt
       DIVE_SHA256: 0970549eb4a306f8825a84145a2534153badb4d7dcf3febd1967c706367c3d0e
+      # bats-core のバージョンは test.yml の BATS_VERSION / BATS_SHA256 と揃える。
+      # 版を上げるときは両方のファイルを更新すること。
+      BATS_VERSION: 1.11.0
+      # bats-core v1.11.0 tar.gz の公式 SHA256
+      BATS_SHA256: aeff09fdc8b0c88b3087c99de00cf549356d7a2f6a69e3fcec5e0e861d2f9063
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -179,6 +184,24 @@ jobs:
         run: |
           CI=true "${RUNNER_TEMP}/dive" "docker-archive://${RUNNER_TEMP}/trim-text-ci.tar"
 
+      - name: Setup bats
+        uses: ./.github/actions/setup-bats # zizmor: ignore[self-repository]
+        with:
+          version: ${{ env.BATS_VERSION }}
+          sha256: ${{ env.BATS_SHA256 }}
+
+      # tests/tt.bats を、配布イメージの BusyBox の awk・sed・tail で実行する。tt の結果は awk の
+      # 実装で変わり、ホストの awk で動く test.yml のジョブでは BusyBox だけで起きる誤りを検出できない。
+      # tt はチェックアウトのものを実行する（tests/tt.bats が ${BATS_TEST_DIRNAME}/../tt を参照するため）。
+      # bats-core とチェックアウトは読み取り専用でマウントし、イメージの実行ユーザー（UID 10001）のまま動かす。
+      - name: Run tests/tt.bats on the image's BusyBox
+        run: |
+          set -eu
+          docker run --rm --entrypoint bash \
+            -v "${RUNNER_TEMP}/bats-core:/opt/bats:ro" \
+            -v "${GITHUB_WORKSPACE}:/src:ro" -w /src \
+            trim-text:ci /opt/bats/bin/bats tests/tt.bats
+
       - name: Smoke test (trim 1 char from each side)
         run: |
           set -eu
@@ -297,8 +320,9 @@ jobs:
           fi
           echo "-l300 smoke test passed"
 
-      # BusyBox awk はロケールに関係なくバイト単位で動き、tests/tt.bats を実行するホストの
-      # awk とは実装が異なるため、UTF-8 の文字単位で削ることを Docker イメージで確かめる。
+      # BusyBox awk はロケールに関係なくバイト単位で動く。前の tests/tt.bats のステップは
+      # チェックアウトの tt を実行するため、ここではイメージに入った tt（エントリーポイント）が
+      # UTF-8 の文字単位で削ることを確かめる。
       - name: Smoke test (multibyte characters)
         run: |
           set -eu

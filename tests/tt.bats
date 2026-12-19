@@ -217,10 +217,14 @@ first_line_before_stdin_closes() {
 @test "random byte input does not crash with valid integer options" {
   # 少量のランダム入力を流し、想定入力以外でも非ゼロ終了しないことを確認する。
   # /dev/urandom を直接パイプで細切れに読むと、GitHub Actions の macOS ランナーで
-  # 読み出しが極端に遅くなり無限にハングする既知の問題があるため、
-  # openssl rand でまとめて生成してから filter する。
+  # 読み出しが極端に遅くなり無限にハングする既知の問題があるため、300 バイトを 1 回で読む。
+  # 配布イメージ（BusyBox）にも無い openssl には頼らず、入力が空でないことも確かめる。
+  # macOS の base64 は改行を入れないため、fold で行に分ける。
+  input="${BATS_TEST_TMPDIR}/input"
   for _ in 1 2 3 4 5; do
-    run bash -c "openssl rand -base64 300 | LC_ALL=C tr -dc 'A-Za-z0-9\n' | head -c 200 | '${TT}' -t1 -b1 -l1 -r1"
+    head -c 300 /dev/urandom | base64 | LC_ALL=C tr -dc 'A-Za-z0-9' | fold -w 40 >"${input}"
+    [ -s "${input}" ]
+    run bash -c "'${TT}' -t1 -b1 -l1 -r1 <'${input}'"
     [ "${status}" -eq 0 ]
   done
 }
