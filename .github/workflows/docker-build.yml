@@ -322,8 +322,9 @@ jobs:
           fi
           echo "-l300 smoke test passed"
 
-      # BusyBox awk はロケールに関係なくバイト単位で動き、tests/tt.bats を実行するホストの
-      # awk とは実装が異なるため、UTF-8 の文字単位で削ることを Docker イメージで確かめる。
+      # BusyBox awk はロケールに関係なくバイト単位で動く。前の tests/tt.bats のステップは
+      # チェックアウトの tt を実行するため、ここではイメージに入った tt（エントリーポイント）が
+      # UTF-8 の文字単位で削ることを確かめる。
       - name: Smoke test (multibyte characters)
         run: |
           set -eu
