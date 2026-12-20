@@ -23,37 +23,67 @@ validate_non_negative_integer() {
   fi
 }
 
-# 各行の左から ${1} 文字、右から ${2} 文字を削る。左右の合計が行の文字数以上の行は空行になる。
+# 各行の左から ${3} 文字、右から ${4} 文字を削り、先頭 ${1} 行と末尾 ${2} 行を落とす。
+# 左右の合計が行の文字数以上の行は空行になる。
+# 前段に sed・tail を挟むと、パイプへの出力を各コマンドが溜めるため、入力が途中で止まると
+# 出力できる行まで出ない。そこで 1 本の awk にまとめ、1 行出力するごとに fflush() を呼ぶ。
+# mawk は fflush() を呼んでも出力を溜めるため、mawk のときだけ -W interactive を付ける
+# （他の awk は -W を解釈できず、BSD の awk は異常終了する）。
+# 末尾 N 行は `head -n -N`（GNU 拡張で macOS では動かない）を使わず、直近 N 行だけを buf に保持し、
+# N 行を超えたら最も古い行を出力してから現在の行で置き換える。保持する行数は N を超えない。
 # sed の正規表現の繰り返し（s/^.\{N\}//）では書かない。行の長さが N 未満だと一致せずに
 # 行がそのまま残り、繰り返し回数の上限（BusyBox sed は 255）を超えるとエラーになるため。
 # awk の length・substr は、実装によって文字単位にもバイト単位にもなる（BusyBox awk と
 # macOS の awk はバイト単位）。そこで LC_ALL=C でバイト単位に揃え、入力を UTF-8 として、
 # 継続バイト（0x80〜0xBF）を直前の文字に含めて数える。ロケールが UTF-8 でなくても同じ結果になる。
 # 行の区切りは LF だけで、CRLF の CR は行の内容の 1 文字として数える。
-trim_columns() {
-  LC_ALL=C awk -v l="${1}" -v r="${2}" '
-    BEGIN { l += 0; r += 0 }
-    # -l と -r がどちらも 0 なら、行をそのまま出力する
-    l == 0 && r == 0 { print; next }
-    # ASCII だけの行は 1 バイトが 1 文字のため、そのまま切り出す
-    !/[\200-\377]/ {
-      n = length($0) - l - r
-      print (n > 0 ? substr($0, l + 1, n) : "")
-      next
+trim_lines() {
+  # 空配列の "${awk_opts[@]}" は、bash 4.3 以前（macOS 標準の 3.2）で nounset により異常終了する。
+  # そのため、展開は ${awk_opts[@]+"${awk_opts[@]}"} の形にする
+  local awk_opts=() awk_version
+  # 標準入力を閉じる。BSD の awk は、-W を無視して "version" をプログラムとして読み、入力を食う
+  awk_version="$(awk -W version </dev/null 2>/dev/null || true)"
+  if [[ "${awk_version}" == mawk* ]]; then
+    awk_opts=(-W interactive)
+  fi
+  LC_ALL=C awk ${awk_opts[@]+"${awk_opts[@]}"} -v t="${1}" -v b="${2}" -v l="${3}" -v r="${4}" '
+    # 1 行を出力し、パイプの先へ即座に渡す
+    function emit(line) {
+      print line
+      fflush()
     }
-    {
+    # 行から左の l 文字と右の r 文字を削った結果を返す
+    function trim_columns(line,    s, n, i, p, q, c) {
+      # -l と -r がどちらも 0 なら、行をそのまま返す
+      if (l == 0 && r == 0) return line
+      # ASCII だけの行は 1 バイトが 1 文字のため、そのまま切り出す
+      if (line !~ /[\200-\377]/) {
+        n = length(line) - l - r
+        return n > 0 ? substr(line, l + 1, n) : ""
+      }
       # 1 文字ごとに LF を後ろに付け、LF で分けて c[1..n] に 1 文字ずつ入れる。
       # 行は LF を含まないため、区切りと文字が混ざらない。行頭の継続バイトは 1 文字として扱う。
       # substr で 1 バイトずつ調べると、BusyBox awk では長い行で処理時間が行の長さの 2 乗で増える
-      s = $0
+      s = line
       gsub(/[^\200-\277][\200-\277]*|[\200-\277]+/, "&\n", s)
       n = split(s, c, "\n") - 1
       # 左の l 文字と右の r 文字のバイト数を除き、残す部分の先頭 p と末尾 q のバイト位置を求める
       p = 1
       for (i = 1; i <= l && i <= n; i++) p += length(c[i])
-      q = length($0)
+      q = length(line)
       for (i = n; i > n - r && i > l; i--) q -= length(c[i])
-      print substr($0, p, q - p + 1)
+      return substr(line, p, q - p + 1)
+    }
+    BEGIN { t += 0; b += 0; l += 0; r += 0 }
+    # 先頭 t 行は落とす
+    NR <= t { next }
+    {
+      line = trim_columns($0)
+      # b が 0 なら、読んだ行をそのまま出力する
+      if (b == 0) { emit(line); next }
+      kept++
+      if (kept > b) emit(buf[kept % b])
+      buf[kept % b] = line
     }
   '
 }
@@ -84,18 +114,4 @@ done
 
 shift $((OPTIND - 1))
 
-# 末尾 N 行を awk で落とす（`head -n -N` は GNU 拡張で、BSD 系 (macOS) では動作しないため）。
-# 直近 N 行だけを buf に保持し、N 行を超えたら最も古い行を出力してから現在の行で置き換える。
-# そのため入力の終わりを待たずに出力が始まり、保持する行数は N を超えない。
-# ただし前段の sed・tail もパイプへの出力を溜めるため、1 行ごとには即時に出力されない。
-# N が 0 のときは読んだ行をそのまま出力する。
-cat |
-  trim_columns "${TRIM_LEFT:-0}" "${TRIM_RIGHT:-0}" |
-  tail -n "+$((10#${TRIM_TOP:-0} + 1))" |
-  awk -v n="${TRIM_BOTTOM:-0}" '
-    n == 0 { print; next }
-    {
-      if (NR > n) print buf[NR % n]
-      buf[NR % n] = $0
-    }
-  '
+cat | trim_lines "${TRIM_TOP:-0}" "${TRIM_BOTTOM:-0}" "${TRIM_LEFT:-0}" "${TRIM_RIGHT:-0}"
