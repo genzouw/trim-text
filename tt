@@ -53,7 +53,7 @@ trim_lines() {
       fflush()
     }
     # 行から左の l 文字と右の r 文字を削った結果を返す
-    function trim_columns(line,    s, n, i, p, q, c, n2) {
+    function trim_columns(line,    s, n, i, p, q, c) {
       # -l と -r がどちらも 0 なら、行をそのまま返す
       if (l == 0 && r == 0) return line
       # ASCII だけの行は 1 バイトが 1 文字のため、そのまま切り出す
