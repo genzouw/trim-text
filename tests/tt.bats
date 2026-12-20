@@ -174,6 +174,70 @@ first_line_before_stdin_closes() {
   [ "${output}" = "1" ]
 }
 
+# 入力を閉じずに ${1} 行（1 行ずつ番号を付けた "line1"〜）だけ書き込み、その間に出力された内容を表示する。
+# 10 秒待っても出力が無ければ空を表示する。
+# 少ない行数では、sed・tail・awk のバッファは埋まらない。1 行ごとに出力しない実装では、
+# 入力を閉じるまで何も出ず、このテストは失敗する。
+output_before_stdin_closes() {
+  local count="${1}"
+  shift
+  local hold="${BATS_TEST_TMPDIR}/hold-small"
+  local out="${BATS_TEST_TMPDIR}/out-small"
+  local snapshot
+  mkfifo "${hold}"
+  {
+    for i in $(seq 1 "${count}"); do
+      echo "line${i}"
+    done
+    cat "${hold}"
+  } | "${TT}" "$@" >"${out}" &
+  exec 5>"${hold}"
+  for _ in $(seq 1 50); do
+    [ -s "${out}" ] && break
+    sleep 0.2
+  done
+  snapshot="$(cat "${out}")"
+  exec 5>&-
+  wait
+  printf '%s\n' "${snapshot}"
+}
+
+@test "no options: a line is output without waiting for the next line" {
+  run output_before_stdin_closes 2
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf 'line1\nline2')" ]
+}
+
+@test "-t1: lines after the skipped line are output without waiting for stdin to close" {
+  run output_before_stdin_closes 3 -t1
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf 'line2\nline3')" ]
+}
+
+@test "-b1: lines before the held last line are output without waiting for stdin to close" {
+  run output_before_stdin_closes 3 -b1
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf 'line1\nline2')" ]
+}
+
+@test "-l2: trimmed lines are output without waiting for stdin to close" {
+  run output_before_stdin_closes 2 -l2
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf 'ne1\nne2')" ]
+}
+
+@test "-r2: trimmed lines are output without waiting for stdin to close" {
+  run output_before_stdin_closes 2 -r2
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf 'lin\nlin')" ]
+}
+
+@test "-t1 -b1 -l1 -r1: lines are output without waiting for stdin to close" {
+  run output_before_stdin_closes 4 -t1 -b1 -l1 -r1
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf 'ine\nine')" ]
+}
+
 # ---------- 不正入力（コマンドインジェクション耐性）----------
 
 @test "non-numeric -t is rejected" {

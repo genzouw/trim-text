@@ -338,6 +338,48 @@ jobs:
           fi
           echo "Multibyte smoke test passed"
 
+      # 入力を閉じない間も、出力が確定した行が出ることを、配布イメージの BusyBox の awk で確かめる。
+      # 行数を少なくして、awk のバッファが埋まって出力される状況を除く。出力が溜まる実装では、
+      # 入力を閉じるまで何も出ず、待ち時間（最大 20 秒）の後に失敗する。
+      - name: Smoke test (output starts before stdin is closed)
+        run: |
+          set -eu
+          check() {
+            expected="${1}"
+            shift
+            hold="${RUNNER_TEMP}/hold"
+            out="${RUNNER_TEMP}/out"
+            rm -f "${hold}" "${out}"
+            mkfifo "${hold}"
+            : >"${out}"
+            { printf 'line1\nline2\nline3\nline4\n'; cat "${hold}"; } \
+              | docker run -i --rm trim-text:ci "$@" >"${out}" &
+            pid=$!
+            exec 4>"${hold}"
+            for _ in $(seq 1 100); do
+              [ -s "${out}" ] && break
+              sleep 0.2
+            done
+            actual=$(cat "${out}")
+            exec 4>&-
+            wait "${pid}"
+            if [ "${actual}" != "${expected}" ]; then
+              echo "::error::Streaming smoke test failed (options: $*)"
+              echo "expected:"
+              echo "${expected}"
+              echo "actual:"
+              echo "${actual}"
+              exit 1
+            fi
+          }
+          check "$(printf 'line1\nline2\nline3\nline4')"
+          check "$(printf 'line2\nline3\nline4')" -t1
+          check "$(printf 'line1\nline2\nline3')" -b1
+          check "$(printf 'ne1\nne2\nne3\nne4')" -l2
+          check "$(printf 'lin\nlin\nlin\nlin')" -r2
+          check "$(printf 'ine\nine')" -t1 -b1 -l1 -r1
+          echo "Streaming smoke test passed"
+
   publish:
     # build ジョブが検査したイメージを、再ビルドせずに GHCR へ公開する。needs: build により、
     # build ジョブのステップ（後から足すスモークテストを含む）がすべて成功したときだけ動く。
