@@ -467,8 +467,33 @@ jobs:
       - name: Run textlint with reviewdog
         env:
           REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # パイプでつなぐと pipefail が無い bash -e では reviewdog の終了コードだけが残り、
+        # textlint の異常終了が成功に見える。標準出力と標準エラーを別ファイルに受けて分ける。
+        # textlint の終了コードは、指摘なしが 0、指摘ありが 1、ファイル検索の失敗などが 2 である。
+        # ファイル処理中の例外は標準エラーに下記の文言を出して 1 を返すため、終了コードでは指摘ありと
+        # 区別できない。標準エラーの文言でも異常終了と判定する。
         run: |
-          env -u REVIEWDOG_GITHUB_API_TOKEN .github/textlint/node_modules/.bin/textlint -f checkstyle "**/*.md" | "${RUNNER_TEMP}/reviewdog" -f=checkstyle -name="textlint" -reporter="github-pr-review" -level="warning" -fail-on-error="true"
+          out="${RUNNER_TEMP}/textlint.out"
+          err="${RUNNER_TEMP}/textlint.err"
+          status=0
+          env -u REVIEWDOG_GITHUB_API_TOKEN .github/textlint/node_modules/.bin/textlint -f checkstyle "**/*.md" >"${out}" 2>"${err}" || status=$?
+          cat "${err}" >&2
+          if [ "${status}" -gt 1 ] || grep -q 'Unexpected error during file processing' "${err}"; then
+            {
+              echo "## textlint が異常終了しました"
+              echo
+              echo "終了コード: ${status}"
+              echo
+              echo "標準エラーの末尾:"
+              echo
+              echo '```text'
+              tail -n 20 "${err}"
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error::textlint が異常終了しました（終了コード ${status}）"
+            exit 1
+          fi
+          "${RUNNER_TEMP}/reviewdog" -f=checkstyle -name="textlint" -reporter="github-pr-review" -level="warning" -fail-on-error="true" < "${out}"
 
   # reviewdog の github-pr-review reporter は push イベントでも失敗しない。
   # 「reviewdog: this is not PullRequest build.」を出力して終了コード 0 で抜けるため、
