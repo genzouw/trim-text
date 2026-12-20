@@ -22,6 +22,15 @@ setup() {
   [ "${output}" = "$(printf '2**\n*3*\n**4')" ]
 }
 
+# bats は PATH 先頭の bash で tt を動かすため、macOS 標準の bash 3.2 でしか起きない失敗を見逃す。
+# /bin/bash を明示して、空配列の展開が nounset で異常終了しないことを確かめる。
+@test "tt runs under /bin/bash without options (bash 3.2 compatible)" {
+  [ -x /bin/bash ] || skip "/bin/bash がありません"
+  run /bin/bash -c "printf 'a\nb\nc\n' | /bin/bash '${TT}'"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf 'a\nb\nc')" ]
+}
+
 @test "-t0 -b0 -l0 -r0 is identity" {
   run bash -c "printf 'a\nb\nc\n' | '${TT}' -t0 -b0 -l0 -r0"
   [ "${status}" -eq 0 ]

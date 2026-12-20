@@ -38,13 +38,15 @@ validate_non_negative_integer() {
 # 継続バイト（0x80〜0xBF）を直前の文字に含めて数える。ロケールが UTF-8 でなくても同じ結果になる。
 # 行の区切りは LF だけで、CRLF の CR は行の内容の 1 文字として数える。
 trim_lines() {
+  # 空配列の "${awk_opts[@]}" は、bash 4.3 以前（macOS 標準の 3.2）で nounset により異常終了する。
+  # そのため、展開は ${awk_opts[@]+"${awk_opts[@]}"} の形にする
   local awk_opts=() awk_version
   # 標準入力を閉じる。BSD の awk は、-W を無視して "version" をプログラムとして読み、入力を食う
   awk_version="$(awk -W version </dev/null 2>/dev/null || true)"
   if [[ "${awk_version}" == mawk* ]]; then
     awk_opts=(-W interactive)
   fi
-  LC_ALL=C awk "${awk_opts[@]}" -v t="${1}" -v b="${2}" -v l="${3}" -v r="${4}" '
+  LC_ALL=C awk ${awk_opts[@]+"${awk_opts[@]}"} -v t="${1}" -v b="${2}" -v l="${3}" -v r="${4}" '
     # 1 行を出力し、パイプの先へ即座に渡す
     function emit(line) {
       print line
