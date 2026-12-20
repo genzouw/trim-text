@@ -235,7 +235,7 @@ output_before_stdin_closes() {
 @test "-t1 -b1 -l1 -r1: lines are output without waiting for stdin to close" {
   run output_before_stdin_closes 4 -t1 -b1 -l1 -r1
   [ "${status}" -eq 0 ]
-  [ "${output}" = "$(printf 'ine\nine')" ]
+  [ "${output}" = "$(printf 'ine\nine')" ] # typos:ignore
 }
 
 # ---------- 不正入力（コマンドインジェクション耐性）----------
