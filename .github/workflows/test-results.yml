@@ -1,6 +1,6 @@
 name: Test Results
 
-on: # zizmor: ignore[dangerous-triggers]
+on:
   workflow_run:
     workflows:
       - Test
