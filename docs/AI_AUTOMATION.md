@@ -58,10 +58,10 @@ AI によるコードレビューは、GitHub App として稼働している Co
 ### textlint (技術文書向けルール)
 
 - **目的**: 日本語ドキュメント（Markdownなど）の品質を保つため、技術文書向けのルールセット（`textlint-rule-preset-ja-technical-writing`）で文章の校正を自動で行います。
-- **設定ファイル**: `.textlintrc.json`, `.github/workflows/textlint.yml`
+- **設定ファイル**: `.textlintrc.json`, `.github/workflows/lint.yml`（`textlint` ジョブ）
 - **特徴**: `textlint-rule-preset-ja-technical-writing` を用いてテクニカルライティングの観点から文章の問題を自動検出します。読点の多用や長すぎる文などを対象とし、reviewdog連携によりPRの変更箇所に直接インラインコメントで指摘します。
 - **事前設定**:
-  1. 特に追加の設定は不要です。GitHub Actions（`textlint.yml`）で自動的に実行されます。
+  1. 特に追加の設定は不要です。GitHub Actions（`lint.yml` の `textlint` ジョブ）で自動的に実行されます。
 
 ### 1. PR-Agent / Qodo Merge (廃止 / 撤去済み)
 
@@ -215,7 +215,7 @@ AI によるコードレビューは、GitHub App として稼働している Co
 ### 18. textlint (日本語の文章校正)
 
 - **目的**: 日本語のドキュメント（Markdown など）に対して、JTF 日本語標準スタイルガイドなどの技術文書向けルールに基づいた校正を自動で行います。
-- **設定ファイル**: `.textlintrc.json`, `.github/workflows/textlint.yml`
+- **設定ファイル**: `.textlintrc.json`, `.github/workflows/lint.yml`（`textlint` ジョブ）
 - **特徴**: npm から実行可能な静的解析ツールであり、レビューコメントを自動化することで日本語の品質・一貫性を保ちます。公開リポジトリ向けの Action として無料で利用可能です。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
@@ -232,7 +232,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 ### 19. textlint (日本語の文章校正ツール)
 
 - **目的**: Markdown などのドキュメントを対象に、日本語の技術文書向けのルール (JTF 日本語標準スタイルガイドなど) に従った静的な文章校正をします。
-- **設定ファイル**: `.textlintrc.json`, `.github/workflows/textlint.yml`
+- **設定ファイル**: `.textlintrc.json`, `.github/workflows/lint.yml`（`textlint` ジョブ）
 - **特徴**: 表記ゆれや句読点の誤り、長すぎる文などを自動検出し、読みやすく統一感のある日本語ドキュメントの維持に貢献します。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
@@ -241,17 +241,17 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 
 - **目的**: Pull Request のタイトルが [Conventional Commits](https://www.conventionalcommits.org/) の形式になっているかをチェックし、コミット履歴の形式を揃えます（`AGENTS.md` 11 章）。
 - **設定ファイル**: `.github/workflows/semantic-pr.yml`（検査の実体は [genzouw/ci-workflows](https://github.com/genzouw/ci-workflows) の reusable workflow `semantic-pr.yml`）
-- **特徴**: `amannn/action-semantic-pull-request` を使用して PR タイトルを検証します。コミットが 1 つだけの PR では、コミットメッセージも検証します。rebase merge ではコミットメッセージがそのまま main に入り、`commitlint.yml` は Renovate と Dependabot の PR を検査しないためです。タイトルを読むだけで書き込みを伴わないため、`pull_request` で起動し、フォークからの PR も検証できます。公開 OSS リポジトリ向けの Action として無料で利用可能です。
+- **特徴**: `amannn/action-semantic-pull-request` を使用して PR タイトルを検証します。コミットが 1 つだけの PR では、コミットメッセージも検証します。rebase merge ではコミットメッセージがそのまま main に入り、`commitlint.yml` は Renovate の PR を検査しないためです。タイトルを読むだけで書き込みを伴わないため、`pull_request` で起動し、フォークからの PR も検証できます。公開 OSS リポジトリ向けの Action として無料で利用可能です。
 - **事前設定**:
   1. 特に追加の設定は不要です。Pull Request 作成時・編集時に GitHub Actions 上で自動的に実行されます。
 
 ### 21. Woke (インクルーシブ言語 Linter)
 
 - **目的**: ドキュメントやコード内に非インクルーシブな表現（主従関係を表す旧来の用語や、許可・拒否リストの旧称など）が含まれていないか静的にチェックします。
-- **設定ファイル**: `.github/workflows/woke.yml`
+- **設定ファイル**: `.github/workflows/lint.yml`（`woke` ジョブ）
 - **特徴**: オープンソースのCLIツールである `woke` を利用し、非インクルーシブな言葉を検出した際に `reviewdog` と連携して PR に自動でインラインコメントを投稿します。外部APIキーを必要とせず、完全無料で動作します。
 - **事前設定**:
-  1. 特に追加の設定は不要です。`.github/workflows/woke.yml` を通じて GitHub Actions 上で自動実行されます（組み込みの `GITHUB_TOKEN` を使用します）。
+  1. 特に追加の設定は不要です。`.github/workflows/lint.yml`（`woke` ジョブ）を通じて GitHub Actions 上で自動実行されます（組み込みの `GITHUB_TOKEN` を使用します）。
 
 ### 22. GenAI Issue Labeller (廃止 / 削除済み)
 
@@ -271,7 +271,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
     4. 差分が新規ツールの採用を含む PR では、4.1 の 4 項目すべてのチェックと `根拠 URL:` への URL の記入があること。「新規に採用していない」の申告だけでは通りません。新規ツールの採用とみなすのは、`.github/workflows/` と `.github/actions/` 配下への YAML ファイルの新規追加と、同じ配下の既存ファイルへの新しいアクションの `uses:` の追加です（バージョンの更新は含みません）。差分から検査するのはこの項目だけです。
   - 警告（ジョブは失敗しません）
     1. スクリプトへ差分を渡さずに実行した場合、必須の 4 を検査せずにスキップしたこと。ワークフローは常に差分を渡すため、CI では出ません。
-- **注意**: Dependabot などの Bot が作成する PR はテンプレートに沿わないため、検査の対象外です。また、フォークからの PR では `GITHUB_TOKEN` が読み取り専用になりコメントを投稿できないため、結果はジョブサマリにのみ出力します。
+- **注意**: Renovate などの Bot が作成する PR はテンプレートに沿わないため、検査の対象外です。また、フォークからの PR では `GITHUB_TOKEN` が読み取り専用になりコメントを投稿できないため、結果はジョブサマリにのみ出力します。
 - **事前設定**:
   1. 特に追加の設定は不要です。GitHub Actions 上で自動的に実行されます。
 
