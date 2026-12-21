@@ -6,9 +6,9 @@ name: zizmor
 # 必須チェック (context: "zizmor / zizmor") のため paths フィルタ禁止。
 on:
   push:
-    branches: ['**']
+    branches: ["**"]
   pull_request:
-    branches: ['**']
+    branches: ["**"]
 
 concurrency:
   group: zizmor-${{ github.ref }}
@@ -22,3 +22,7 @@ permissions:
 jobs:
   zizmor:
     uses: genzouw/ci-workflows/.github/workflows/zizmor.yml@58605855ab84c6e4352eae4b87a07d21f61c2681 # v6.0.5
+    with:
+      # 指定しないと検出があってもジョブが成功する。pull_request_target を使うワークフローの追加は
+      # dangerous-triggers (high) として、この必須チェックで止める。
+      fail_on_severity: high
