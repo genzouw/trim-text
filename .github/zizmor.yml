@@ -1,8 +1,14 @@
 # zizmor の設定
 # 参考: https://docs.zizmor.sh/configuration/
 
-# この設定ファイルで抑止するルールは無い。zizmor は rules の欠けた設定ファイルを構文エラーにするため、空の値を置く。
-rules: {}
+rules:
+  dangerous-triggers:
+    ignore:
+      # test-results.yml の workflow_run。テスト結果の公開にだけ使い、PR のコードは実行しません。
+      # 行内コメントは on: ブロック全体を抑止し、pull_request_target の追加も素通りするため、行番号で指定します。
+      # 行がずれると検出されてチェックが失敗するので、その場合は行番号を直します。
+      # 指定した行の workflow_run を別のトリガーに置き換える変更は検出できないため、レビューで確認します。
+      - test-results.yml:4
 
 # self-repository はこの設定ファイルでは抑止しない。
 # zizmor は同一リポジトリ内の複合Action参照に self-repository 構文 ($/...) を
