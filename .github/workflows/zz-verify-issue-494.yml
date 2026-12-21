@@ -1,0 +1,15 @@
+# #494 の検証用。確認後にブランチごと削除する。
+name: zz-verify-issue-494
+on:
+  pull_request_target:
+    types: [opened]
+permissions: {}
+concurrency:
+  group: zz-verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  noop:
+    name: noop
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
