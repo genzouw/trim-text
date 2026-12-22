@@ -101,6 +101,29 @@ posts() { wc -l <"${FAKE}/posts" | tr -d ' '; }
   [ "$(posts)" -eq 0 ]
 }
 
+@test "ステップを実行したジョブの失敗は、未割り当ての文言の注釈があっても再実行しない" {
+  attempt 1 failure success failure "${UNACQUIRED}"
+  attempt 2 success success success ""
+  cat >"${FAKE}/jobs.1.json" <<'JSON'
+{"jobs":[{"id":11,"conclusion":"success","steps":[{"number":1}]},{"id":12,"conclusion":"failure","steps":[{"number":1}]}]}
+JSON
+  run "${SCRIPT}" 100
+  [ "${status}" -eq 0 ]
+  [ "$(posts)" -eq 0 ]
+  [[ "${output}" == *"ステップを実行したジョブが失敗"* ]]
+}
+
+@test "成功したジョブのステップは、未割り当ての判定に影響しない" {
+  attempt 1 failure success cancelled "${UNACQUIRED}"
+  attempt 2 success success success ""
+  cat >"${FAKE}/jobs.1.json" <<'JSON'
+{"jobs":[{"id":11,"conclusion":"success","steps":[{"number":1}]},{"id":12,"conclusion":"cancelled","steps":[]}]}
+JSON
+  run "${SCRIPT}" 100
+  [ "${status}" -eq 0 ]
+  [ "$(posts)" -eq 1 ]
+}
+
 @test "再実行でテストが失敗したら、そこで止まる" {
   attempt 1 failure success cancelled "${UNACQUIRED}"
   attempt 2 failure success failure "Process completed with exit code 1."

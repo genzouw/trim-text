@@ -4,8 +4,8 @@
 # GitHub-hosted ランナーが不足すると、ジョブはステップを 1 つも実行しないまま打ち切られ、
 # 必須チェックが失敗のまま残る。この失敗はコードを直しても解消せず、再実行するしかない。
 #
-# 失敗したジョブのすべてに「ランナーを割り当てられなかった」という注釈があるときだけ
-# 再実行する。テストの失敗が 1 つでもあれば、再実行せずに終わる。
+# 失敗したジョブのすべてが、ステップを 1 つも実行しておらず、「ランナーを割り当てられなかった」
+# という注釈を持つときだけ再実行する。テストの失敗が 1 つでもあれば、再実行せずに終わる。
 #
 # 再実行は同じ concurrency グループに入り、進行中の新しい実行を取り消す。そのため、
 # 同じブランチ・同じイベントにより新しい実行があるときは再実行しない。
@@ -91,11 +91,16 @@ while :; do
   fi
 
   jobs="$(api_get "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs?filter=latest&per_page=100")"
-  failed_ids="$(jq -r '.jobs[]
-    | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")
-    | .id' <<<"${jobs}")"
+  failed_jobs="$(jq '[.jobs[]
+    | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")]' <<<"${jobs}")"
+  failed_ids="$(jq -r '.[].id' <<<"${failed_jobs}")"
   if [[ -z "${failed_ids}" ]]; then
     finish 0 "失敗したジョブが無いため、再実行しません。"
+  fi
+  # 注釈はジョブのログ出力 (::error::) からも作られるため、文言だけでは未割り当てと判定できない。
+  started="$(jq -r 'any(.[]; (.steps | length) > 0)' <<<"${failed_jobs}")"
+  if [[ "${started}" == true ]]; then
+    finish 0 "ステップを実行したジョブが失敗しているため、再実行しません。"
   fi
   while IFS= read -r job_id; do
     annotations="$(api_get "repos/${GH_REPO}/check-runs/${job_id}/annotations?per_page=100")"

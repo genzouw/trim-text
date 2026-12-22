@@ -499,7 +499,7 @@ Renovate によるマイナー・パッチ・digest バージョンの更新な�
 
 - **目的**: GitHub-hosted ランナーの不足で失敗した `Test` ワークフローのジョブを、自動で再実行します。`macos-latest` のジョブは必須チェックです。そのため、ランナーが割り当てられないだけで、人が再実行するまで PR をマージできなくなります。
 - **設定ファイル**: `.github/workflows/rerun-unacquired-jobs.yml`, `.github/scripts/rerun-unacquired-jobs.sh`, `tests/rerun-unacquired-jobs.bats`
-- **再実行の条件**: 失敗したすべてのジョブに `The job was not acquired by Runner` の注釈がある場合だけ、失敗したジョブを再実行します。テストの失敗が 1 つでもあれば、再実行しません。同じブランチに新しい実行がある場合も、その実行を取り消さないように見送ります。
+- **再実行の条件**: 失敗したすべてのジョブが、ステップを 1 つも実行しておらず、`The job was not acquired by Runner` の注釈を持つ場合だけ、失敗したジョブを再実行します。テストの失敗が 1 つでもあれば、再実行しません。同じブランチに新しい実行がある場合も、その実行を取り消さないように見送ります。
 - **上限に達したとき**: 再実行は最大 3 回です。それでも割り当てられなければ、`Rerun Unacquired Jobs` の実行が失敗し、理由をジョブサマリに出します。[GitHub のステータスページ](https://www.githubstatus.com/)を確かめ、時間を置いて `gh run rerun <run id> --failed` で再実行してください。
 - **費用と権限**: 組み込みの `GITHUB_TOKEN` だけを使い、`actions: write` をこのジョブに付けます。Secret と外部サービスは使いません。[GitHub Actions の課金のドキュメント](https://docs.github.com/en/billing/concepts/product-billing/github-actions)のとおり、公開リポジトリでの標準ランナーの利用は無料です。
 - **事前設定**:
