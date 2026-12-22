@@ -148,7 +148,7 @@
 		{
 			"description": [
 				"Trivy (security.yml と docker-build.yml の TRIVY_VERSION) は自動マージしない。自動マージの規則より後ろに置いて上書きする。",
-				"新しい版を実際に使う trivy-fs ジョブと Docker Build は main の必須チェックに含まれないため、自動マージはその成否を待たない。",
+				"新しい版を実際に使う 2 ジョブのうち、Docker Build は main の必須チェックだが、trivy-fs ジョブは含まれないため、自動マージは trivy-fs の成否を待たない。",
 				".github/actions/setup-trivy は checksum を同じリリースから取るので、リリース自体の改ざんは検出できない (2026 年 3 月に Trivy で供給網侵害があった: GHSA-69fq-xp46-6x23)。",
 				"そのため、上の 2 ジョブの成功とリリースの内容を人が確認してからマージする。"
 			],

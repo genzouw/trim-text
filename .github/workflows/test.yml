@@ -1,5 +1,9 @@
 name: Test
 
+# 必須チェック (context: "bats (tt の境界値・ランダム入力テスト) (<os>)") のため paths フィルタ禁止。
+# context には matrix の os の値も入るため、os の値を変えるときも job 名の変更と同じ扱いにする。
+# job 名を変えるときは、genzouw/genzouw.com の terraform/environments/github/main.tf にある
+# required_status_checks_extra_contexts も合わせて変える (古い名前を待ち続けてマージできなくなる)。
 on:
   push:
     branches:
