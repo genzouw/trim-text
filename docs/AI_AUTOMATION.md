@@ -126,7 +126,7 @@ AI によるコードレビューは、GitHub App として稼働している Co
 
 ### 8. Mend Renovate (依存更新の自動化)
 
-- **目的**: GitHub Actions / npm / pip / Docker / pre-commit のフックなどの依存関係を検出し、更新 PR を自動作成します。パッチ・マイナー・digest の更新は CI 通過後に自動マージします。pre-commit のフックと Trivy（`security.yml` と `docker-build.yml` の `TRIVY_VERSION`）は例外で、自動マージしません。pre-commit のフックは、CI が `.pre-commit-config.yaml` を実行せず、CI の成功が更新後のフックの動作確認にならないためです。Trivy は、新しい版を使う `trivy-fs` と Docker Build の 2 ジョブが `main` の必須チェックではないためです。また、リリース自体の改ざんは checksum で検出できません。
+- **目的**: GitHub Actions / npm / pip / Docker / pre-commit のフックなどの依存関係を検出し、更新 PR を自動作成します。パッチ・マイナー・digest の更新は CI 通過後に自動マージします。pre-commit のフックと Trivy（`security.yml` と `docker-build.yml` の `TRIVY_VERSION`）は例外で、自動マージしません。pre-commit のフックは、CI が `.pre-commit-config.yaml` を実行せず、CI の成功が更新後のフックの動作確認にならないためです。Trivy は、新しい版を使う `trivy-fs` と Docker Build の 2 ジョブのうち、`trivy-fs` が `main` の必須チェックではないためです。また、リリース自体の改ざんは checksum で検出できません。
 - **設定ファイル**: `.github/renovate.json`
 - **経緯**: 過去に稼働実績のない `renovate.json` を削除し、Dependabot (`.github/dependabot.yml`) に一本化していましたが（#199）、#222 で Dependabot から Renovate へ再度移行しました。`.github/dependabot.yml` は削除済みで、依存更新は現在 Renovate に一本化されています。
 - **特徴**: `minimumReleaseAge` により、公開直後のバージョンを一定期間取り込まないようにできます。`vulnerabilityAlerts` は待機期間の対象外とし、脆弱性修正は即時 PR にします。
@@ -222,7 +222,7 @@ AI によるコードレビューは、GitHub App として稼働している Co
 
 ## CI/CD との連携
 
-Renovate によるマイナー・パッチ・digest バージョンの更新などは、自動でマージが行われるように設定されています。pre-commit のフックと Trivy の更新は自動マージの対象外で、人がマージします。Trivy を対象外にするのは、新しい版を使う 2 ジョブが `main` の必須チェックでなく、リリース自体の改ざんは checksum で検出できないためです。
+Renovate によるマイナー・パッチ・digest バージョンの更新などは、自動でマージが行われるように設定されています。pre-commit のフックと Trivy の更新は自動マージの対象外で、人がマージします。Trivy を対象外にするのは、新しい版を使う 2 ジョブのうち `trivy-fs` が `main` の必須チェックでなく、リリース自体の改ざんは checksum で検出できないためです。
 リリース PR の自動作成（Release Please）は撤去しています（9・46 を参照）。
 
 ## プルリクエスト作成時の注意事項
