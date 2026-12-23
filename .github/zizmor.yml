@@ -9,6 +9,9 @@ rules:
       # 行がずれると検出されてチェックが失敗するので、その場合は行番号を直します。
       # 指定した行の workflow_run を別のトリガーに置き換える変更は検出できないため、レビューで確認します。
       - test-results.yml:4
+      # rerun-unacquired-jobs.yml の workflow_run。失敗したジョブの再実行にだけ使い、PR のコードは取得も実行もしません。
+      # 行番号で指定する理由と注意は、上の test-results.yml と同じです。
+      - rerun-unacquired-jobs.yml:4
 
 # self-repository はこの設定ファイルでは抑止しない。
 # zizmor は同一リポジトリ内の複合Action参照に self-repository 構文 ($/...) を
