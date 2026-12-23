@@ -4,6 +4,8 @@ name: Test
 # context には matrix の os の値も入るため、os の値を変えるときも job 名の変更と同じ扱いにする。
 # job 名を変えるときは、genzouw/genzouw.com の terraform/environments/github/main.tf にある
 # required_status_checks_extra_contexts も合わせて変える (古い名前を待ち続けてマージできなくなる)。
+# ランナーが割り当てられずに失敗したジョブは、rerun-unacquired-jobs.yml が再実行する。
+# name を変えるときは、同ファイルと test-results.yml の workflow_run.workflows も合わせて変える。
 on:
   push:
     branches:

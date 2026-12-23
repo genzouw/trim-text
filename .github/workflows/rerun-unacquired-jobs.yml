@@ -1,0 +1,45 @@
+name: Rerun Unacquired Jobs
+
+on:
+  workflow_run:
+    workflows:
+      - Test
+    types:
+      - completed
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: rerun jobs without a runner
+    # 2 回目以降の試行は、1 回目の失敗で起動したこのジョブが続けて見張る。
+    if: >-
+      github.repository == 'genzouw/trim-text' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    # GitHub はランナーを約 15 分待って打ち切る。test.yml の timeout-minutes (5 分) を足した
+    # 1 試行 20 分の 3 回分に、余裕を加えた値にする。
+    timeout-minutes: 75
+    permissions:
+      actions: write # 失敗したジョブを再実行するため
+      checks: read # ランナーの未割り当てを示す注釈を読むため
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      # workflow_run では既定ブランチのコミットを取得する。PR のコードは取得も実行もしない。
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rerun jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: .github/scripts/rerun-unacquired-jobs.sh "${RUN_ID}"
