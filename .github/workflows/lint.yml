@@ -545,6 +545,7 @@ jobs:
         # markdownlint-cli2 の終了コードは、指摘なしが 0、指摘ありが 1、異常終了が 2 である。
         # ただし依存モジュールの読み込み失敗は 1 になるため、検査を終えたときに出る
         # 「Summary:」の行が無ければ異常終了と判定する。
+        # 「Summary:」は noProgress を有効にすると出なくなるため、.markdownlint-cli2.jsonc では有効にしない。
         run: |
           out="${RUNNER_TEMP}/markdownlint.out"
           status=0
