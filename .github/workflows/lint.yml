@@ -350,8 +350,18 @@ jobs:
           REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           out="${RUNNER_TEMP}/editorconfig-checker.out"
-          env -u REVIEWDOG_GITHUB_API_TOKEN bash .github/scripts/run-linter.sh editorconfig-checker "${out}" "${RUNNER_TEMP}/editorconfig-checker/editorconfig-checker" -format gcc
-          "${RUNNER_TEMP}/reviewdog" -efm="%f:%l:%c: %m" -name="editorconfig" -reporter="github-pr-review" -level="warning" -fail-on-error="true" < "${out}"
+          # -no-color が無いと、指摘の行頭に付く色のエスケープシーケンスまで reviewdog がファイル名として読み、
+          # 差分のファイルと一致しない指摘が除外されて、違反があってもジョブが成功する。
+          env -u REVIEWDOG_GITHUB_API_TOKEN bash .github/scripts/run-linter.sh editorconfig-checker "${out}" "${RUNNER_TEMP}/editorconfig-checker/editorconfig-checker" -no-color -format gcc
+          status=0
+          "${RUNNER_TEMP}/reviewdog" -efm="%f:%l:%c: %m" -name="editorconfig" -reporter="github-pr-review" -level="warning" -fail-on-error="true" < "${out}" || status=1
+          # 末尾改行の欠落や CRLF は 0 行目の指摘になり、追加行だけを対象にする既定の絞り込みで除外される。
+          # この指摘だけを、変更したファイル全体を対象にして渡し直す。
+          # reviewdog は同じ -name の過去のコメントを消すため、-name を分ける。
+          file_out="${RUNNER_TEMP}/editorconfig-checker-file.out"
+          grep -E '^.+:0:0: ' "${out}" >"${file_out}" || true
+          "${RUNNER_TEMP}/reviewdog" -efm="%f:%l:%c: %m" -name="editorconfig-file" -reporter="github-pr-review" -level="warning" -filter-mode="file" -fail-on-error="true" < "${file_out}" || status=1
+          exit "${status}"
 
   yamllint:
     needs: changes
