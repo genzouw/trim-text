@@ -352,7 +352,9 @@ jobs:
 
   yamllint:
     needs: changes
-    if: ${{ needs.changes.outputs.yaml_files == 'true' }}
+    # ワークフロー/ローカルActionの変更でも自身のロジック変化を検知できるよう、
+    # gha（CI定義の変更）でも実行対象にする。
+    if: ${{ needs.changes.outputs.yaml_files == 'true' || needs.changes.outputs.gha == 'true' }}
     name: yamllint
     runs-on: ubuntu-latest
     timeout-minutes: 5
