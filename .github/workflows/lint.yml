@@ -24,15 +24,18 @@ permissions:
 
 # reviewdog 各ステップの規約:
 # REVIEWDOG_GITHUB_API_TOKEN は step の env: で供給するが、env: はステップの
-# シェルプロセス全体に効くため、パイプ左側の linter プロセスにも
+# シェルプロセス全体に効くため、linter プロセスにも
 # pull-requests: write 権限のトークンが渡ってしまう。linter 本体はトークンを
 # 必要としない（レポート送信を行うのは reviewdog のみ）ので、linter 側は
 # `env -u REVIEWDOG_GITHUB_API_TOKEN` を前置して除外する（最小権限）。
 # secrets を run: 本文へ直接展開する方法は、ランナー上の一時スクリプトファイルへ
 # 平文で書き出されるため採用しない。
 #
-# linter の出力は reviewdog へパイプしない。pipefail が無い bash -e では linter の異常終了が
-# 成功に見えるため、.github/scripts/run-linter.sh で判定してからファイルで渡す。
+# pipefail が無い bash -e で linter を reviewdog へパイプすると、linter の異常終了が成功に
+# 見えるため、出力は次のように渡す。
+# - typos: set -o pipefail を指定してパイプする。
+# - textlint、markdownlint: ステップ内で異常終了を判定してからファイルで渡す。
+# - それ以外: .github/scripts/run-linter.sh で判定してからファイルで渡す。
 
 jobs:
   changes:
