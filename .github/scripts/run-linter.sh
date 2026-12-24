@@ -41,7 +41,7 @@ case "${tool}" in
     findings='^.+:[0-9]+:[0-9]+: '
     ;;
   editorconfig-checker)
-    # 指摘の行には色のエスケープシーケンスが付くため、末尾の集計行で判定する。
+    # 指摘の行の形式に依存しないよう、末尾の集計行で判定する。
     findings='[0-9]+ errors found'
     # .editorconfig を読み込めないと、検査せずに終了コード 0 を返す。
     abort='cannot load .+ as \.editorconfig'

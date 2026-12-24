@@ -451,26 +451,36 @@ jobs:
       - name: Verify published image without credentials
         # ランナーの認証情報を使わずにレジストリへ問い合わせ、README の利用者と同じ条件で取得できることと、
         # 各タグが build ジョブで検査したイメージを指すことを確かめる。
+        # push の直後は、上書きした latest が前のイメージのダイジェストを返すことがある。待てば解消する
+        # 不一致と取得の失敗で落とさないよう、タグごとに間隔を延ばしながら確かめ直す。
+        # 応答が返らないまま止まり続けないよう、curl に --max-time を付ける。
         env:
+          MAX_ATTEMPTS: 6
           ACCEPT: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json
         run: |
           set -euo pipefail
-          if ! token=$(curl -fsS "https://ghcr.io/token?scope=repository:${IMAGE_REPOSITORY}:pull" | jq -er .token); then
+          if ! token=$(curl -fsS --max-time 10 "https://ghcr.io/token?scope=repository:${IMAGE_REPOSITORY}:pull" | jq -er .token); then
             echo "::error::Cannot pull ghcr.io/${IMAGE_REPOSITORY} anonymously. If the package is private, change its visibility to Public in the package settings."
             exit 1
           fi
           while IFS= read -r tag; do
-            if ! headers=$(curl -fsSI -H "Authorization: Bearer ${token}" -H "Accept: ${ACCEPT}" \
-              "https://ghcr.io/v2/${IMAGE_REPOSITORY}/manifests/${tag}"); then
-              echo "::error::Cannot fetch the manifest of ghcr.io/${IMAGE_REPOSITORY}:${tag} anonymously"
-              exit 1
-            fi
-            remote=$(printf '%s\n' "${headers}" | tr -d '\r' \
-              | awk -F': ' 'tolower($1) == "docker-content-digest" { print $2 }')
-            if [ "${remote}" != "${EXPECTED_DIGEST}" ]; then
-              echo "::error::ghcr.io/${IMAGE_REPOSITORY}:${tag} points to '${remote}', not the tested image ${EXPECTED_DIGEST}"
-              exit 1
-            fi
+            for ((attempt = 1; ; attempt++)); do
+              if headers=$(curl -fsSI --max-time 10 -H "Authorization: Bearer ${token}" -H "Accept: ${ACCEPT}" \
+                "https://ghcr.io/v2/${IMAGE_REPOSITORY}/manifests/${tag}"); then
+                remote=$(printf '%s\n' "${headers}" | tr -d '\r' \
+                  | awk -F': ' 'tolower($1) == "docker-content-digest" { print $2 }')
+                [ "${remote}" = "${EXPECTED_DIGEST}" ] && break
+                problem="ghcr.io/${IMAGE_REPOSITORY}:${tag} points to '${remote}', not the tested image ${EXPECTED_DIGEST}"
+              else
+                problem="Cannot fetch the manifest of ghcr.io/${IMAGE_REPOSITORY}:${tag} anonymously"
+              fi
+              if [ "${attempt}" -ge "${MAX_ATTEMPTS}" ]; then
+                echo "::error::${problem}"
+                exit 1
+              fi
+              echo "${problem} (attempt ${attempt}/${MAX_ATTEMPTS}); retrying"
+              sleep $((attempt * 5))
+            done
             echo "ghcr.io/${IMAGE_REPOSITORY}:${tag} -> ${remote}"
           done <"${RUNNER_TEMP}/pushed-tags.txt"
           {
