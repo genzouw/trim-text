@@ -10,6 +10,8 @@ trim_trailing_whitespace = true
 
 [*.md]
 trim_trailing_whitespace = false
+# 番号付きリストの入れ子や継続行は、字下げ幅がリストの記号の長さで決まる。
+indent_size = unset
 
 [Makefile]
 indent_style = tab

@@ -195,6 +195,8 @@ EOF
   [[ "${output}" == *"新規追加: .github/actions/new-tool/action.yml"* ]]
 }
 
+# diff の文脈行は先頭に空白が 1 文字付き、字下げが 2 の倍数にならないため、検査の対象から外す。
+# editorconfig-checker-disable
 @test "既存ワークフローへ新規アクションの uses: を追加すると 4.1 未記入で exit 1 になる" {
   # 新規ファイルを伴わず、既存ワークフローに uses: を1行足すだけの採用経路も検出する。
   write_valid_body
@@ -255,6 +257,7 @@ EOF
   [ "${status}" -eq 1 ]
   [[ "${output}" == *"新規追加: some-org/new-tool-action"* ]]
 }
+# editorconfig-checker-enable
 
 @test "引用符付き uses キーでのバージョン更新は新規採用として検出しない" {
   write_valid_body
