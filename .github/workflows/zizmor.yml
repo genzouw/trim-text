@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   zizmor:
-    uses: genzouw/ci-workflows/.github/workflows/zizmor.yml@a3476c97b99b095a9478bee3b05c143163eb30e5 # v6.1.2
+    uses: genzouw/ci-workflows/.github/workflows/zizmor.yml@d2c7b9b23eac15651893d2ae1c7a1c77b09487d4 # v6.1.4
     with:
       # 指定しないと検出があってもジョブが成功する。pull_request_target を使うワークフローの追加は
       # dangerous-triggers (high) として、この必須チェックで止める。
