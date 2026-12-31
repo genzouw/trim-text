@@ -203,7 +203,7 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      HADOLINT_VERSION: v2.17.0
+      HADOLINT_VERSION: v2.18.0
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
