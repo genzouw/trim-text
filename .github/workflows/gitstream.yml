@@ -49,7 +49,7 @@ jobs:
           egress-policy: audit
 
       - name: Evaluate PR
-        uses: linear-b/gitstream-github-action@b207f027010ab881f9bafd206b4691e481c14ce9 # 2.0.288
+        uses: linear-b/gitstream-github-action@f5b478815a983b9ee09665832dc71fb13ec6cfae # 2.0.289
         id: rules-engine
         with:
           full_repository: ${{ github.event.inputs.full_repository }}
